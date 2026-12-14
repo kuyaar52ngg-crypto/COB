@@ -27,6 +27,7 @@ export async function basket(page: Page) {
   const dialog = await cargo(page);
   await dialog.getByLabel("Название груза").fill("Коробка");
   await dialog.getByLabel(/Вес/).fill("13");
-  await dialog.getByLabel(/Объём/).fill("0.1");
+  await expect(dialog.getByLabel(/Объём/)).toHaveCount(0);
+  await expect(dialog.getByRole("status")).toContainText("0,1 м³");
   await dialog.getByRole("button", { name: "Добавить в заявку" }).press("Enter");
 }

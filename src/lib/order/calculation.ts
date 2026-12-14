@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Cart, Item, Product, Totals } from "@/lib/contracts";
 import { cartSchema, scaledUnits } from "./validation";
+import { estimatedVolume } from "./cargo";
 
 type Snapshot = Omit<Product, "id" | "image"> & {
   kind: Item["kind"];
@@ -14,7 +15,9 @@ function snapshot(item: Item, index: number, catalog: Map<string, Product>): Sna
     return {
       kind, quantity, productId: null, name: item.name, unit: "упаковка", inside: 1,
       insideUnit: "упаковка", priceKop: 0,
-      weightG: Number(scaledUnits(item.weightKg, 3)), volumeCm3: Number(scaledUnits(item.volumeM3, 6)),
+      weightG: Number(scaledUnits(item.weightKg, 3)),
+      // Явный объём есть только у старых локальных расчётов. Внешние заявки проходят verifiedCargo.
+      volumeCm3: item.volumeM3 ? Number(scaledUnits(item.volumeM3, 6)) : estimatedVolume(item),
     };
   }
   const product = catalog.get(item.productId);

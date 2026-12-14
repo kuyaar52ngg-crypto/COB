@@ -1,5 +1,6 @@
 "use client";
 
+import { cabinet } from "@/lib/roles";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -13,8 +14,8 @@ export function Header({ role }: { role?: string }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const dispatcher = role === "dispatcher";
-  const account = dispatcher ? "/dispatcher" : role ? "/account" : "/login";
+  const account = cabinet(role);
+  const accountLabel = role === "admin" ? "Админка" : role === "dispatcher" ? "Диспетчер" : role ? "Мои заявки" : "Войти";
   async function leave() {
     try {
       const { signOut } = await import("next-auth/react");
@@ -45,7 +46,7 @@ export function Header({ role }: { role?: string }) {
         {links.map(([href, label]) => <Link key={href} href={href} prefetch={false} aria-current={path === href ? "page" : undefined}
           onClick={() => setOpen(false)}>{label}</Link>)}
         <Link href={account} prefetch={false} aria-current={path === account ? "page" : undefined} onClick={() => setOpen(false)}
-          className="text-primary lg:ml-auto"><UserRound size={19} />{dispatcher ? "Диспетчер" : role ? "Мои заявки" : "Войти"}</Link>
+          className="text-primary lg:ml-auto"><UserRound size={19} />{accountLabel}</Link>
         {role && <button type="button" onClick={leave} className="text-muted-foreground"><LogOut size={18} />Выйти</button>}
       </nav>
     </div>

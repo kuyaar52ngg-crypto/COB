@@ -1,3 +1,4 @@
+import { cabinet } from "@/lib/roles";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { Login } from "@/components/account/login";
@@ -10,6 +11,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     ? next : "/account";
   const configured = Boolean(process.env.AUTH_SECRET);
   const session = configured && await auth();
-  if (session) redirect(session.user.role === "dispatcher" ? "/dispatcher" : target);
+  if (session) redirect(cabinet(session.user.role, target));
   return <Login target={target} configured={configured} expired={expired === "1"} />;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { cabinet } from "@/lib/roles";
 import { useState } from "react";
 import { getSession, signIn } from "next-auth/react";
 import { useForm } from "react-hook-form";
@@ -28,7 +29,7 @@ export function Login({ target, configured, expired }: { target: string; configu
       if (result?.ok && !result.error) {
         const session = await getSession();
         if (session) {
-          window.location.replace(session.user.role === "dispatcher" ? "/dispatcher" : target);
+          window.location.replace(cabinet(session.user.role, target));
           return;
         }
       }

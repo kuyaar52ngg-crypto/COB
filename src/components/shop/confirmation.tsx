@@ -1,3 +1,4 @@
+import { isStaffRole } from "@/lib/roles";
 import { useRouter } from "next/navigation";
 import { ReceiptLink } from "./receipt";
 import { CheckCircle2, CircleAlert } from "lucide-react";
@@ -39,8 +40,8 @@ export function Confirm({ order, role }: { role?: string; order: ReturnType<type
           <span className="sr-only">Итого </span>{total == null ? "—" : formatMoney(total)}
         </p>
       </div>
-      <Button type={role === "customer" ? "submit" : "button"} onClick={role ? undefined : () => router.push("/login?next=/")} disabled={!canSubmit || role === "dispatcher"} className="min-h-12 px-3 lg:w-full lg:text-base">
-        {!role ? "Войти для оформления" : role === "dispatcher" ? "Только для заказчика" : saving ? "Отправляем…" : pending ? "Повторить" : "Подтвердить заявку"}
+      <Button type={role === "customer" ? "submit" : "button"} onClick={role ? undefined : () => router.push("/login?next=/")} disabled={!canSubmit || isStaffRole(role)} className="min-h-12 px-3 lg:w-full lg:text-base">
+        {!role ? "Войти для оформления" : isStaffRole(role) ? "Только для заказчика" : saving ? "Отправляем…" : pending ? "Повторить" : "Подтвердить заявку"}
       </Button>
     </div>
   </>;

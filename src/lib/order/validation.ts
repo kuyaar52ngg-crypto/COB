@@ -35,12 +35,19 @@ function textField(hint: string, limit: number) {
     .trim().min(1, hint).max(limit, "Поле слишком длинное.");
 }
 
+export const cargoEstimateSchema = z.object({
+  volumeCm3: z.int().positive().max(32_000_000),
+  expiresAt: z.int().positive(),
+  proof: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
 export const customItemSchema = z.object({
   kind: z.literal("custom"),
   name: textField("Укажите название груза.", 120),
   quantity: quantitySchema,
   weightKg: measurement(3),
-  volumeM3: measurement(6),
+  volumeM3: measurement(6).optional(),
+  estimate: cargoEstimateSchema.optional(),
 });
 
 const productItemSchema = z.object({

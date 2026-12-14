@@ -7,11 +7,12 @@ import Credentials from "next-auth/providers/credentials";
 import { getDb, rateLimits, users } from "@/db";
 import { loginSchema } from "@/components/dispatcher/validation";
 import { normalizeLogin, verifyPassword } from "@/lib/password";
+import { isStaffRole, type UserRole } from "@/lib/roles";
 import { checkRateLimit } from "@/server/limits";
 
 declare module "next-auth" {
   interface Session {
-    user: { id: string; name: string; role: "dispatcher" | "customer" };
+    user: { id: string; name: string; role: UserRole };
   }
 }
 
@@ -66,10 +67,10 @@ export const { handlers, auth } = NextAuth({
         .where(and(eq(users.id, token.sub), eq(users.active, true),
           gt(rateLimits.expiresAt, sql`statement_timestamp()`)));
       if (!account || digest(account.role + ":", account.passwordHash) !== token.version) return null;
-      return { ...token, role: account.role, name: account.name ?? "Диспетчер" };
+      return { ...token, role: account.role, name: account.name ?? (account.role === "admin" ? "Администратор" : "Диспетчер") };
     },
     session({ session, token }) {
-      if (!token.sub || (token.role !== "customer" && token.role !== "dispatcher")) {
+      if (!token.sub || (token.role !== "customer" && !isStaffRole(token.role))) {
         throw new Error("Сеанс недействителен.");
       }
       return { expires: session.expires, user: { id: token.sub, role: token.role, name: token.name ?? "" } };

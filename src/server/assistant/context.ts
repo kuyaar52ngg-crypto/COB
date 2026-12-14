@@ -7,7 +7,7 @@ import { cartSchema, MAX_ITEMS, pickFlight } from "@/lib/order";
 import { readOptions, schedule } from "@/server/orders/catalog";
 import { priceCart } from "@/server/orders/quote";
 
-export type Preview = Pick<Quote, "totals" | "flight" | "reason" | "skipped">;
+export type Preview = Pick<Quote, "totals" | "flight" | "reason" | "skipped" | "tariff">;
 
 export function topicFor(question: string): Topic | undefined {
   const words = question.toLowerCase().replaceAll("ё", "е").match(/\p{L}+/gu) ?? [];
@@ -32,7 +32,7 @@ export async function previewOrder(value: unknown): Promise<Preview | undefined>
       kind: "custom",
       name: "Своя упаковка",
       weightKg: item.weightKg,
-      volumeM3: item.volumeM3,
+      estimate: item.estimate,
       quantity: item.quantity,
     } : item),
   });
@@ -43,8 +43,8 @@ export async function previewOrder(value: unknown): Promise<Preview | undefined>
 // Та же доменная логика, что у /api/quote, без выпуска оферты и без записей в заказ.
 function previewCart(cart: Cart): Promise<Preview> {
   return getDb().transaction(async tx => {
-    const { totals, direction } = await priceCart(tx, cart);
-    return { totals, ...pickFlight(totals, await schedule(tx, direction.id)) };
+    const { totals, direction, tariff } = await priceCart(tx, cart);
+    return { totals, tariff, ...pickFlight(totals, await schedule(tx, direction.id)) };
   }, readOptions);
 }
 
@@ -65,7 +65,9 @@ export function localAnswer(topic: Topic, quote?: Preview): AssistantAnswer {
     return {
       ...answer,
       detail: "По весу: " + formatMoney(byWeightKop) + "; по объёму: " + formatMoney(byVolumeKop)
-        + ". Доставка: " + formatMoney(shippingKop) + ". Всего с товарами: " + formatMoney(totalKop) + ".",
+        + ". Доставка: " + formatMoney(shippingKop)
+        + (quote.tariff ? ", включая топливо на " + quote.tariff.distanceKm + " км: " + formatMoney(quote.tariff.fuelKop) : "")
+        + ". Всего с товарами: " + formatMoney(totalKop) + ".",
     };
   }
 
@@ -90,7 +92,7 @@ export function localAnswer(topic: Topic, quote?: Preview): AssistantAnswer {
 const alternative = {
   fare: "Для всей заявки берём больший тарифный расчёт: по весу или по объёму.",
   flight: "Если на ближайшем рейсе не хватает места по весу или по объёму, сервис проверяет следующие рейсы. Заявку не делят.",
-  cargo: "Добавьте свой груз в форме и укажите вес и объём одной упаковки, а также количество упаковок.",
+  cargo: "Укажите название, вес одной упаковки и количество. Фото по желанию. Оценку объёма нужно сверить при приёмке.",
 } as const;
 
 export type ModelInput = {

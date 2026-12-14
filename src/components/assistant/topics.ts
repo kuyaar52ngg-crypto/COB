@@ -13,7 +13,7 @@ export const topics = {
   },
   cargo: {
     question: "Как добавить свою коробку?",
-    text: "Выберите «Добавить свой груз» и укажите количество, вес и объём одной упаковки. Отправить свой груз можно и без товаров.",
+    text: "Нажмите «Добавить свой груз». Укажите название, количество и вес одной упаковки. Объём оценим по весу или по фото и весу. Отправить свой груз можно и без товаров.",
   },
 } as const;
 
@@ -37,7 +37,7 @@ export function assistantCart({ directionId, items }: Cart) {
   return {
     directionId,
     items: items.map(item => item.kind === "custom"
-      ? { kind: item.kind, quantity: item.quantity, weightKg: item.weightKg, volumeM3: item.volumeM3 }
+      ? { kind: item.kind, quantity: item.quantity, weightKg: item.weightKg, estimate: item.estimate }
       : { kind: item.kind, quantity: item.quantity, productId: item.productId }),
   };
 }

@@ -1,3 +1,5 @@
+import "../cargo/cookie";
+import { issueEstimate } from "@/server/cargo/proof";
 import { ownerId } from "./session";
 import { expect, test } from "vitest";
 import { eq } from "drizzle-orm";
@@ -17,10 +19,11 @@ test.each([false, true])("Б. Два соединения за последне�
     return { directionId, localDate, departureAt: departureAt(localDate, "10:00"), weekStart: weekStart(localDate) };
   })).returning();
 
-  for (const volumeM3 of ["15.85", "15.70"]) {
+  for (const volumeCm3 of [15_850_000, 15_700_000]) {
+    const estimate = await issueEstimate("3900", volumeCm3);
     const cargo = {
       directionId,
-      items: [{ kind: "custom" as const, name: "Загрузка", quantity: 1, weightKg: "3900", volumeM3 }],
+      items: [{ kind: "custom" as const, name: "Загрузка", quantity: 1, weightKg: "3900", estimate }],
     };
     await confirmOrder(customer((await quoteCart(cargo)).offer!, cargo), ownerId);
   }

@@ -6,6 +6,7 @@ import { directions, flights, getDb, orderItems, orders, users } from "@/db";
 import type { Result } from "@/lib/contracts";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { checkRateLimit } from "./limits";
+import { orderTariffs } from "./pricing/schema";
 
 const duplicate = { ok: false, error: { code: "CONFLICT", message: "Эта почта уже занята." } } as const;
 const limited = { ok: false, error: { code: "RATE_LIMIT", message: "Слишком много попыток. Повторите через 5 минут." } } as const;
@@ -44,12 +45,17 @@ export async function myOrders(ownerId: string) {
     id: orders.id, status: orders.status, number: orders.number, departureAt: flights.departureAt,
     beforeDeparture: sql<boolean>`${flights.departureAt} > statement_timestamp()`,
     destination: { name: directions.name, lat: directions.lat, lng: directions.lng },
+    tariff: {
+      distanceKm: orderTariffs.distanceKm, consumptionCentiL: orderTariffs.consumptionCentiL,
+      fuelPriceKop: orderTariffs.fuelPriceKop, fuelKop: orderTariffs.fuelKop,
+    },
     goodsKop: orders.goodsKop, byWeightKop: orders.byWeightKop, byVolumeKop: orders.byVolumeKop,
     shippingKop: orders.shippingKop, totalKop: orders.totalKop, weightG: orders.weightG, volumeCm3: orders.volumeCm3,
     item: { name: orderItems.name, quantity: orderItems.quantity, unit: orderItems.unit, price: orderItems.priceKop },
   }).from(orders).innerJoin(flights, eq(flights.id, orders.flightId))
     .innerJoin(directions, eq(directions.id, flights.directionId))
     .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .leftJoin(orderTariffs, eq(orderTariffs.orderId, orders.id))
     .where(eq(orders.ownerId, ownerId)).orderBy(desc(orders.createdAt), orders.id, orderItems.name);
   return Array.from(Map.groupBy(rows, row => row.id).values(), group => {
     const { item, ...order } = group[0];

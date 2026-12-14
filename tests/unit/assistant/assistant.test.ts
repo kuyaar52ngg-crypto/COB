@@ -15,7 +15,7 @@ describe("assistant", () => {
     expect(assistantCart({
       directionId: "ykt", items: [{ kind: "custom", name: "Контакт test@example.invalid", quantity: 1, weightKg: "2", volumeM3: "0.005" }],
     })).toEqual({
-      directionId: "ykt", items: [{ kind: "custom", quantity: 1, weightKg: "2", volumeM3: "0.005" }],
+      directionId: "ykt", items: [{ kind: "custom", quantity: 1, weightKg: "2" }],
     });
   });
 

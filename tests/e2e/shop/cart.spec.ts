@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { loginCustomer } from "../customer";
 import { expect, test } from "@playwright/test";
 import { basket, buyer, cargo } from "./basket";
@@ -11,28 +12,25 @@ test("Свой груз без покупок, проверка ввода, ре
   const quantity = dialog.getByLabel("Количество упаковок");
   await quantity.fill("1.2");
   await dialog.getByLabel(/Вес/).fill("0");
-  await dialog.getByLabel(/Объём/).fill("-1");
   const add = dialog.getByRole("button", { name: "Добавить в заявку" });
   await add.press("Enter");
   await expect(quantity).toBeFocused();
-  await expect(dialog.locator('[aria-invalid="true"]')).toHaveCount(3);
+  await expect(dialog.locator('[aria-invalid="true"]')).toHaveCount(2);
   await quantity.fill("1");
   await dialog.getByLabel(/Вес/).fill("20");
-  await dialog.getByLabel(/Объём/).fill("0,01");
   await add.press("Enter");
   const summary = page.getByRole("complementary");
-  await expect(summary).toContainText("2 000 ₽");
+  await expect(summary).toContainText("3 850 ₽");
   await expect(summary).toContainText("Продукты0 ₽");
   await cargo(page);
   await dialog.getByLabel("Название груза").fill("Бумага");
   await dialog.getByLabel(/Вес/).fill("1");
-  await dialog.getByLabel(/Объём/).fill("0,05");
   await add.press("Enter");
   await page.getByRole("button", { name: "Изменить · Книги" }).press("Enter");
   await dialog.getByLabel("Название груза").fill("Учебники");
   await dialog.getByRole("button", { name: "Сохранить" }).press("Enter");
   await page.getByRole("button", { name: "Удалить · Бумага" }).press("Enter");
-  await expect(summary).toContainText("2 000 ₽");
+  await expect(summary).toContainText("3 850 ₽");
   await expect(page.getByText("Учебники", { exact: true })).toBeVisible();
   await expect(page.getByText("Бумага", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -99,8 +97,9 @@ test("Потерян ответ после резерва последнего �
   await page.keyboard.press("Enter");
   const dialog = await cargo(page);
   await dialog.getByLabel("Название груза").fill("Книги");
-  await dialog.getByLabel(/Вес/).fill("4000");
-  await dialog.getByLabel(/Объём/).fill("16");
+  // 2 080 кг занимают весь объём рейса при учебном расчёте 130 кг/м³.
+  await dialog.getByLabel(/Вес/).fill("2080");
+  await expect(dialog.getByRole("status")).toContainText("16 м³");
   await dialog.getByRole("button", { name: "Добавить в заявку" }).press("Enter");
   await buyer(page);
   const submit = page.getByRole("button", { name: "Подтвердить заявку" });
@@ -137,7 +136,6 @@ test("На телефоне у кнопки видно отсутствие ме
   const longName = "Книги".repeat(24);
   await dialog.getByLabel("Название груза").fill(longName);
   await dialog.getByLabel(/Вес/).fill("4001");
-  await dialog.getByLabel(/Объём/).fill("16");
   await dialog.getByRole("button", { name: "Добавить в заявку" }).press("Enter");
   const summary = page.getByRole("complementary");
   await expect(summary).toContainText("превышает вместимость");
@@ -149,7 +147,6 @@ test("На телефоне у кнопки видно отсутствие ме
   await expect(page.getByText("Груз слишком велик")).toBeInViewport();
   await page.getByRole("button", { name: /Изменить · Книги/ }).press("Enter");
   await dialog.getByLabel(/Вес/).fill("20");
-  await dialog.getByLabel(/Объём/).fill("0,01");
   await dialog.getByRole("button", { name: "Сохранить" }).press("Enter");
   await expect(submit).toBeEnabled();
   await expect(summary.getByText(/Отправление /)).toBeInViewport();
@@ -157,7 +154,39 @@ test("На телефоне у кнопки видно отсутствие ме
   await page.getByRole("button", { name: /Увеличить количество/ }).press("Enter");
   await expect(submit).toBeDisabled();
   await summary.getByRole("button", { name: "Повторить" }).press("Enter");
-  await expect(summary).toContainText("4 000 ₽");
+  await expect(summary).toContainText("7 700 ₽");
   await expect(submit).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+});
+
+test("Фото добровольное: согласие до отправки, без модели оформление продолжается по весу", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  const dialog = await cargo(page);
+  await dialog.getByLabel("Название груза").fill("Демо-книги");
+  await dialog.getByLabel(/Вес/).fill("13");
+  const file = dialog.getByLabel("Фото груза");
+  await file.setInputFiles({ name: "wrong.txt", mimeType: "text/plain", buffer: Buffer.from("wrong") });
+  await expect(dialog.getByRole("alert")).toContainText("JPEG");
+  const image = await sharp({ create: { width: 64, height: 48, channels: 3, background: "#456" } }).jpeg().toBuffer();
+  let sent = 0;
+  page.on("request", req => { if (req.url().endsWith("/api/cargo/estimate")) sent++; });
+  await file.setInputFiles({ name: "test.jpg", mimeType: "image/jpeg", buffer: image });
+  const estimate = dialog.getByRole("button", { name: "Оценить по фото" });
+  await expect(estimate).toBeDisabled();
+  expect(sent).toBe(0);
+  await dialog.getByRole("checkbox").check();
+  const event = page.waitForRequest("**/api/cargo/estimate");
+  await estimate.click();
+  const request = await event;
+  expect(request.headers()).toMatchObject({ "x-cargo-consent": "1", "x-cargo-weight-kg": "13" });
+  expect(request.headers()["content-type"]).toBe("image/jpeg");
+  // Браузер не показывает тело File через postDataBuffer. Ответ возможен только после декодирования фото.
+  expect((await request.response())?.status()).toBe(503);
+  await expect(dialog.getByRole("alert")).toContainText("Продолжите по весу", { timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Добавить в заявку" }).click();
+  await expect(page.getByRole("complementary")).toContainText("2 500 ₽");
+  expect(sent).toBe(1);
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toMatch(/test\.jpg|image\/|base64/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 });

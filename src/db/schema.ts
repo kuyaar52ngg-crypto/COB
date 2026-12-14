@@ -77,13 +77,13 @@ export const flights = pgTable("flights", {
 export const users = pgTable("users", {
   id: id(),
   login: text("login").notNull().unique(),
-  role: text("role", { enum: ["dispatcher", "customer"] }).notNull(),
+  role: text("role", { enum: ["dispatcher", "customer", "admin"] }).notNull(),
   name: text("name"),
   active: boolean("active").notNull().default(true),
   passwordHash: text("password_hash").notNull(),
 }, (t) => [
   check("users_login", sql`${t.login} <> '' AND ${t.login} = lower(btrim(${t.login}))`),
-  check("users_role", sql`${t.role} = 'dispatcher' OR (${t.role} = 'customer' AND ${t.name} IS NOT NULL AND btrim(${t.name}) <> '')`),
+  check("users_role", sql`${t.role} IN ('dispatcher', 'admin') OR (${t.role} = 'customer' AND ${t.name} IS NOT NULL AND btrim(${t.name}) <> '')`),
 ]);
 
 export const orders = pgTable("orders", {

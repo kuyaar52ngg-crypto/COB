@@ -1,4 +1,5 @@
 import { CalendarDays, CircleAlert, LoaderCircle } from "lucide-react";
+import { FuelRows } from "./fuel";
 import { Button } from "@/components/ui/button";
 import type { Quote, Issue } from "@/lib/contracts";
 import { formatMoney, formatDateTime, formatWeight, formatVolume } from "@/lib/format";
@@ -41,14 +42,20 @@ export function Summary({ quote, issue, retry }: { quote?: Quote; issue?: Issue;
       <div><dt>Объём</dt><dd>{formatVolume(totals.volumeCm3)}</dd></div>
       <div><dt>Продукты</dt><dd>{formatMoney(totals.goodsKop)}</dd></div>
       <div><dt>Доставка</dt><dd>{formatMoney(totals.shippingKop)}</dd></div>
+      {quote.tariff && <div className="text-sm text-muted-foreground">
+        <dt>В том числе топливо</dt><dd>{formatMoney(quote.tariff.fuelKop)}</dd>
+      </div>}
     </dl>
     <details id="tariff-details" className="-my-3 text-sm">
       <summary className="min-h-11 cursor-pointer py-3 font-bold text-primary">Подробный расчёт</summary>
       <dl className="mb-2 grid gap-1">
-        <div><dt>По весу, 100 ₽/кг</dt><dd>{formatMoney(totals.byWeightKop)}</dd></div>
-        <div><dt>По объёму, 25 000 ₽/м³</dt><dd>{formatMoney(totals.byVolumeKop)}</dd></div>
+        <div><dt>{quote.tariff ? "По весу с топливом" : "По весу, 100 ₽/кг"}</dt><dd>{formatMoney(totals.byWeightKop)}</dd></div>
+        <div><dt>{quote.tariff ? "По объёму с топливом" : "По объёму, 25 000 ₽/м³"}</dt><dd>{formatMoney(totals.byVolumeKop)}</dd></div>
+        {quote.tariff && <FuelRows tariff={quote.tariff} shippingKop={totals.shippingKop} />}
       </dl>
-      <p className="pb-3">Для всей заявки берём большую сумму. При равенстве учитываем её один раз.</p>
+      <p className="pb-3">Для всей заявки берём большую сумму. При равенстве учитываем её один раз.
+        {quote.tariff && " К базовой цене (100 ₽/кг или 25 000 ₽/м³) прибавляем долю топлива по весу или объёму, в зависимости от того, что занимает больше места на рейсе."}
+      </p>
     </details>
     <div className="flex justify-between gap-2 border-t border-border pt-4 text-xl font-extrabold"><span>Итого</span><span>{formatMoney(totals.totalKop)}</span></div>
     {reason && <p className="text-sm font-bold text-[#b45309]">{reasons[reason]}</p>}

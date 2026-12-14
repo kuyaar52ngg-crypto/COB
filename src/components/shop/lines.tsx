@@ -2,6 +2,7 @@ import { Box, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Item, Product } from "@/lib/contracts";
 import { formatMoney, formatUnit, formatVolume, formatWeight } from "@/lib/format";
+import { estimatedVolume } from "@/lib/order/cargo";
 import { CargoDialog } from "./cargo";
 import { Photo, Stepper } from "./products";
 
@@ -24,8 +25,12 @@ export function Lines({ items, products, update, disabled, fields }: {
           <h3 className="font-bold">{name}</h3>
           <p className="text-sm text-muted-foreground">{product
             ? formatUnit(quantity, product.unit) + " → " + formatUnit(quantity * product.inside, product.insideUnit)
-            : item.kind === "custom" ? formatUnit(quantity, "упаковка") + " по " + item.weightKg.replace(".", ",") + " кг и " + item.volumeM3.replace(".", ",") + " м³"
+            : item.kind === "custom" ? formatUnit(quantity, "упаковка") + " по " + item.weightKg.replace(".", ",") + " кг"
             : "Удалите эту позицию"}</p>
+          {item.kind === "custom" && <p className="text-sm text-muted-foreground">
+            ≈ {formatVolume(estimatedVolume(item))} за упаковку · {item.estimate ? "по фото и весу" : "по весу"}.
+            {" "}Объём нужно сверить при приёмке.
+          </p>}
           {product && <p className="text-xs text-muted-foreground">{formatWeight(quantity * product.weightG)} · {formatVolume(quantity * product.volumeCm3)}</p>}
         </div>
         <strong>{formatMoney((product?.priceKop ?? 0) * quantity)}</strong>

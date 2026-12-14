@@ -2,9 +2,14 @@ import "server-only";
 import type { z } from "zod";
 import { auth } from "@/auth";
 import type { Result } from "@/lib/contracts";
+import { isStaffRole, type UserRole } from "@/lib/roles";
 
-export async function isDispatcher() {
-  return (await auth())?.user?.role === "dispatcher";
+export async function isAdmin() {
+  return (await auth())?.user?.role === "admin";
+}
+
+export async function isStaff() {
+  return isStaffRole((await auth())?.user?.role);
 }
 
 export function sameOrigin(request: Request) {
@@ -48,7 +53,7 @@ async function readInput(request: Request) {
   }
 }
 
-type Access = "dispatcher" | "customer" | "public";
+type Access = UserRole | "public";
 
 export function dispatcherRequest<T>(
   request: Request, schema: z.ZodType<T>, action: (input: T) => Promise<Result<unknown>>,
@@ -64,7 +69,7 @@ export async function formRequest<T>(
     if (access !== "public" && !user) {
       return reply({ ok: false, error: { code: "UNAUTHORIZED", message: "Войдите в кабинет заново." } });
     }
-    if (user && user.role !== access) {
+    if (user && (access === "dispatcher" ? !isStaffRole(user.role) : user.role !== access)) {
       return reply({ ok: false, error: { code: "FORBIDDEN", message: "Нет доступа к этой операции." } });
     }
     if (request.method !== "GET" && !sameOrigin(request)) {

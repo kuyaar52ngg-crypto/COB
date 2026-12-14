@@ -15,6 +15,13 @@
       "when": 1797252003516,
       "tag": "0001_customer",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797260557229,
+      "tag": "0002_operations_ai",
+      "breakpoints": true
     }
   ]
 }

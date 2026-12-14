@@ -7,6 +7,7 @@ import type { ConfirmInput, Receipt } from "@/lib/contracts";
 import { confirmSchema } from "@/lib/order";
 import { createProof, tokenHash } from "@/server/tracking/tokens";
 import { OrderError } from "./error";
+import { orderTariffs } from "@/server/pricing/schema";
 import { makeQuote, priceCart, signOffer } from "./quote";
 
 async function reserve(tx: Transaction, input: ConfirmInput, fingerprint: string, ownerId: string): Promise<Receipt> {
@@ -56,6 +57,7 @@ async function reserve(tx: Transaction, input: ConfirmInput, fingerprint: string
     trackingHash: trackingToken && proof ? tokenHash(trackingToken + proof) : null,
     createdAt: sql`clock_timestamp()`,
   }).returning({ id: orders.id, createdAt: orders.createdAt });
+  if (priced.tariff) await tx.insert(orderTariffs).values({ orderId: order.id, ...priced.tariff });
   await tx.insert(orderItems).values(items.map(item => ({ ...item, orderId: order.id })));
   await tx.insert(statusEvents).values({ orderId: order.id, status: "confirmed", at: order.createdAt });
   return {

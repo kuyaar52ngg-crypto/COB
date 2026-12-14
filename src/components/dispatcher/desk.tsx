@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
-import { CalendarDays, Clock3, Eye, EyeOff, MapPin, RefreshCw, Route, Truck, X } from "lucide-react";
+import { CalendarDays, Clock3, Eye, EyeOff, MapPin, MessageCircle, RefreshCw, Route, Truck, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
@@ -138,17 +139,20 @@ function Directions({ rows, refresh }: { rows: Direction[]; refresh: () => void 
   </>;
 }
 
-export function Desk() {
+export function Desk({ initialRoutes = false }: { initialRoutes?: boolean }) {
   const [version, setVersion] = useState(0);
-  const [routes, setRoutes] = useState(false);
+  const [routes, setRoutes] = useState(initialRoutes);
   const { data, error } = useList<Direction[]>("directions", version);
   const refresh = () => setVersion(v => v + 1);
   const tab = "inline-flex min-h-12 items-center gap-2 border-b-2 border-transparent text-sm font-bold text-muted-foreground aria-pressed:border-primary aria-pressed:text-primary";
   return <div>
     <main className="shop-width pb-12">
-      <nav aria-label="Кабинет диспетчера" className="mt-3 flex gap-5 border-b border-border sm:mt-4 sm:gap-8">
+      <nav aria-label="Кабинет диспетчера" className="mt-3 flex flex-wrap gap-x-5 border-b border-border sm:mt-4 sm:gap-x-8">
         <button className={tab} aria-pressed={!routes} onClick={() => setRoutes(false)}><CalendarDays size={18} />Расписание</button>
         <button className={tab} aria-pressed={routes} onClick={() => setRoutes(true)}><Route size={18} />Направления</button>
+        <Link href="/staff/assistant" prefetch={false} className={tab + " hover:text-primary sm:ml-auto"}>
+          <MessageCircle size={18} />Помощник
+        </Link>
       </nav>
       <Alert message={error} />
       {routes ? <Directions rows={data ?? []} refresh={refresh} />

@@ -113,6 +113,9 @@ export function Orders({ flight, changed }: { flight: FlightRow; changed: () => 
           <ul className="grid gap-1">
             {order.items.map((item, i) => <li key={i}>
               {item.name} · {formatUnit(item.quantity, item.unit)}
+              {item.kind === "custom" && <span className="block text-sm font-bold text-amber-800">
+                ≈ {formatVolume(item.volumeCm3)} за упаковку. Сверьте объём при приёмке.
+              </span>}
               {item.kind === "product" && <> ({formatUnit(item.quantity * item.inside, item.insideUnit)})</>}
             </li>)}
           </ul>

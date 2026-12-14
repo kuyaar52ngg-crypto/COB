@@ -29,9 +29,17 @@ export type Flight = {
 
 export type Catalog = { products: Product[]; directions: Direction[]; flights: Flight[] };
 
+export type CargoEstimate = { volumeCm3: number; expiresAt: number; proof: string };
+export type Cargo = {
+  kind: "custom"; name: string; quantity: number; weightKg: string;
+  estimate?: CargoEstimate;
+  /** Только старые снимки. Сервер не принимает этот объём за расчётный. */
+  volumeM3?: string;
+};
+
 export type Item =
   | { kind: "product"; productId: string; quantity: number }
-  | { kind: "custom"; name: string; quantity: number; weightKg: string; volumeM3: string };
+  | Cargo;
 
 export type Cart = { directionId: string; items: Item[] };
 
@@ -46,6 +54,7 @@ export type Totals = {
 };
 
 export type Quote = {
+  tariff?: import("./pricing").TariffSnapshot;
   totals: Totals;
   flight: Flight | null;
   reason: "NO_FLIGHTS" | "NO_SPACE" | "TOO_LARGE" | null;
