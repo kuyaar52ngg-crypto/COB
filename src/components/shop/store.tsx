@@ -1,15 +1,13 @@
-import { auth } from "@/auth";
+import { getViewerRole } from "@/auth";
 import { Timetable } from "./timetable";
 import { Shop } from "./shop";
 import { getCatalog } from "@/server/orders";
 
 export async function Store({ page }: { page: "home" | "products" | "schedule" }) {
-  let catalog;
-  try {
-    catalog = await getCatalog();
-  } catch {
-    catalog = null;
-  }
+  const [catalog, role] = await Promise.all([
+    getCatalog().catch(() => null),
+    page === "schedule" ? undefined : getViewerRole(),
+  ]);
   if (!catalog) return (
     <main className="mx-auto max-w-xl px-5 py-20">
       <h1 className="text-3xl font-extrabold">Северный рейс</h1>
@@ -18,5 +16,5 @@ export async function Store({ page }: { page: "home" | "products" | "schedule" }
     </main>
   );
   if (page === "schedule") return <Timetable catalog={catalog} />;
-  return <Shop catalog={catalog} products={page === "products"} role={(await auth())?.user?.role} />;
+  return <Shop catalog={catalog} products={page === "products"} role={role} />;
 }

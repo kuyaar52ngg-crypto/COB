@@ -6,11 +6,11 @@ import type { Item, Product } from "@/lib/contracts";
 import { formatMoney, formatUnit, formatVolume, formatWeight } from "@/lib/format";
 import { MAX_QUANTITY } from "@/lib/order";
 
-export function Photo({ product }: { product: Product }) {
+export function Photo({ product, eager = false }: { product: Product; eager?: boolean }) {
   const [failed, setFailed] = useState(false);
   return <div className="grid aspect-[3/2] place-items-center">
     {failed ? <Package size={52} className="text-muted-foreground" aria-label="Фото недоступно" /> :
-      <Image unoptimized loading="eager" src={product.image} alt="" width={800} height={534} onError={() => setFailed(true)} />}
+      <Image unoptimized loading={eager ? "eager" : "lazy"} src={product.image} alt="" width={800} height={534} onError={() => setFailed(true)} />}
   </div>;
 }
 
@@ -26,9 +26,9 @@ export function Stepper({ quantity, name, onChange, disabled }: Actions) {
   </div>;
 }
 
-function ProductCard({ product: p, quantity, onChange, disabled }: Omit<Actions, "name"> & { product: Product }) {
+function ProductCard({ product: p, quantity, onChange, disabled, eager }: Omit<Actions, "name"> & { product: Product; eager: boolean }) {
   return <article className="flex min-w-0 flex-col gap-2 wrap-anywhere">
-    <Photo product={p} />
+    <Photo product={p} eager={eager} />
     <h2 className="mt-1 text-base leading-tight font-extrabold sm:text-xl">{p.name}</h2>
     <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
       {formatWeight(p.weightG)} · {formatVolume(p.volumeCm3)}
@@ -54,9 +54,9 @@ export function Products({ products, items, update, disabled }: {
 }) {
   if (!products.length) return <form><p>Продуктов пока нет. Можно отправить свой груз.</p><Button variant="link" type="submit">Повторить</Button></form>;
   return <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-8 md:grid-cols-3 lg:grid-cols-4">
-    {products.map(product => {
+    {products.map((product, position) => {
       const index = items.findIndex(i => i.kind === "product" && i.productId === product.id);
-      return <ProductCard key={product.id} product={product} quantity={items[index]?.quantity ?? 0} disabled={disabled}
+      return <ProductCard key={product.id} product={product} eager={position < 2} quantity={items[index]?.quantity ?? 0} disabled={disabled}
         onChange={quantity => {
           const next = items.slice();
           if (!quantity) next.splice(index, 1);

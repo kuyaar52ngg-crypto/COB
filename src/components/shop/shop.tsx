@@ -71,7 +71,7 @@ export function Shop({ catalog, products, role }: { catalog: Catalog; products: 
       <section aria-labelledby="catalog">
         <div className="sticky top-0 z-10 mb-6 flex items-center justify-between gap-2 border-b border-border bg-white py-4 sm:mb-10 sm:py-7">
           <h1 id="catalog" className="shop-title">Продукты</h1>
-          <Button asChild className="px-3 sm:px-5"><Link href="/">К оформлению<ArrowRight size={18} /></Link></Button>
+          <Button asChild className="px-3 sm:px-5"><Link href="/" prefetch={false}>К оформлению<ArrowRight size={18} /></Link></Button>
         </div>
         {locked && <p role="alert">Завершите предыдущую заявку, чтобы изменить состав.</p>}
         <Products products={catalog.products} items={cart.items} disabled={disabled} update={updateItems} />
@@ -87,7 +87,7 @@ export function Shop({ catalog, products, role }: { catalog: Catalog; products: 
               <h2 className="text-xl font-extrabold tracking-tight">Состав заявки</h2>
               <div className="mt-4 grid gap-3 min-[480px]:grid-cols-2">
                 <Button asChild variant={filled ? "outline" : "default"} className="min-h-12 border-border px-3">
-                  <Link href="/products"><PackageOpen size={19} />Выбрать товары</Link>
+                  <Link href="/products" prefetch={false}><PackageOpen size={19} />Выбрать товары</Link>
                 </Button>
                 <CargoDialog disabled={disabled || cart.items.length >= MAX_ITEMS} save={item => updateItems([...cart.items, item])} />
               </div>

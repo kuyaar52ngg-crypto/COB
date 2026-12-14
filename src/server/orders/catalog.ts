@@ -27,13 +27,31 @@ export async function schedule(tx: Transaction, directionId?: string): Promise<F
 
 export const readOptions = { isolationLevel: "repeatable read", accessMode: "read only" } as const;
 
-export function getCatalog(): Promise<Catalog> {
-  return getDb().transaction(async tx => ({
-    directions: await tx.select({
-      id: directions.id, name: directions.name, district: directions.district,
-      lat: directions.lat, lng: directions.lng, active: directions.active,
-    }).from(directions).where(eq(directions.active, true)).orderBy(directions.district, directions.name),
-    products: await readProducts(tx),
-    flights: await schedule(tx),
-  }), readOptions);
+export async function getCatalog(): Promise<Catalog> {
+  // A single read-only statement provides a consistent snapshot without several
+  // network round trips to the serverless database.
+  const { rows: [row] } = await getDb().execute<{ catalog: Catalog }>(`
+    WITH public_directions AS (
+      SELECT id, name, district, lat, lng, active
+      FROM directions WHERE active
+    ), public_products AS (
+      SELECT id, name, unit, inside, inside_unit AS "insideUnit", image,
+        price_kop AS "priceKop", weight_g AS "weightG", volume_cm3 AS "volumeCm3", position
+      FROM products WHERE available
+    ), public_flights AS (
+      SELECT f.id, f.direction_id AS "directionId", f.departure_at AS "departureAt",
+        f.remaining_g AS "remainingG", f.remaining_cm3 AS "remainingCm3"
+      FROM flights f JOIN public_directions d ON d.id = f.direction_id
+      WHERE f.open AND f.departure_at > statement_timestamp()
+    )
+    SELECT jsonb_build_object(
+      'directions', COALESCE((SELECT jsonb_agg(to_jsonb(d) ORDER BY district, name) FROM public_directions d), '[]'::jsonb),
+      'products', COALESCE((SELECT jsonb_agg(to_jsonb(p) - 'position' ORDER BY position, id) FROM public_products p), '[]'::jsonb),
+      'flights', COALESCE((SELECT jsonb_agg(to_jsonb(f) ORDER BY "departureAt") FROM public_flights f), '[]'::jsonb)
+    ) AS catalog
+  `);
+  const { directions, products, flights } = row.catalog;
+  return { directions, products, flights: flights.map(flight => ({
+    ...flight, departureAt: new Date(flight.departureAt).toISOString(),
+  })) };
 }

@@ -50,19 +50,33 @@ test("направление с карты на телефоне без WebGL", 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
-test("маршрут на широком экране", async ({ page }) => {
+test("на широком экране схема интерактивна до загрузки WebGL", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 920 });
-  await page.goto("/");
+  const requests: string[] = [];
+  const hydration: string[] = [];
+  page.on("request", request => requests.push(new URL(request.url()).pathname));
+  page.on("console", message => {
+    if (message.type() === "error" && /hydrat/i.test(message.text())) hydration.push(message.text());
+  });
+  const navigation = await page.goto("/");
+  expect(await navigation?.text()).not.toMatch(/<path[^>]+d="[^"]{10000}/u);
   const map = page.getByRole("figure", { name: /Якутск/ });
   await expect(map).toBeVisible();
-  if (await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2"))) {
+  const shape = map.locator('use[href="/geo/sakha-schematic.svg#sakha"]');
+  await expect.poll(() => shape.evaluate(node => (node as SVGUseElement).getBBox().width)).toBeGreaterThan(0);
+  await page.waitForLoadState("networkidle");
+  await expect(map.locator("canvas")).toHaveCount(0);
+  expect(requests).not.toContain("/geo/sakha.json");
+  expect(requests.filter(path => path === "/geo/sakha-schematic.svg")).toHaveLength(1);
+  await map.getByRole("button", { name: "На карте · Мирный" }).click();
+  await expect(page.getByRole("button", { name: /Куда/ })).toContainText("Мирный");
+  if (await page.evaluate(() => navigator.hardwareConcurrency >= 4 && !!document.createElement("canvas").getContext("webgl2"))) {
+    await expect.poll(() => requests.includes("/geo/sakha.json"), { timeout: 20000 }).toBe(true);
     await expect(map.locator("canvas")).toBeVisible({ timeout: 20000 });
     await expect(map.locator("canvas")).toBeInViewport();
     await expect(map.locator("canvas")).toHaveCSS("visibility", "visible");
     await expect(map.locator(".maplibregl-map")).toHaveCSS("opacity", "1");
   }
-  await page.waitForTimeout(1500);
+  expect(hydration).toEqual([]);
   await map.screenshot({path:".local/scenes/wide.png"});
-  await map.getByRole("button", { name: "На карте · Мирный" }).click();
-  await expect(page.getByRole("button", { name: /Куда/ })).toContainText("Мирный");
 });

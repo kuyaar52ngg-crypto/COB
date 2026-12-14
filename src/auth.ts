@@ -2,6 +2,7 @@ import "server-only";
 import { createHmac, randomBytes } from "node:crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import NextAuth, { CredentialsSignin } from "next-auth";
+import { cache } from "react";
 import Credentials from "next-auth/providers/credentials";
 import { getDb, rateLimits, users } from "@/db";
 import { loginSchema } from "@/components/dispatcher/validation";
@@ -82,3 +83,6 @@ export const { handlers, auth } = NextAuth({
     },
   },
 });
+
+// React scopes this to the render; roles and revoked sessions are never shared across requests.
+export const getViewerRole = cache(async () => (await auth())?.user?.role);

@@ -1,5 +1,5 @@
 import { Header } from "@/components/header";
-import { auth } from "@/auth";
+import { getViewerRole } from "@/auth";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
@@ -10,5 +10,6 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  return <html lang="ru"><body><Header role={(await auth())?.user?.role} />{children}</body></html>;
+  const role = await getViewerRole();
+  return <html lang="ru"><body><Header role={role} />{children}</body></html>;
 }

@@ -1,11 +1,10 @@
 "use client";
 
 import { MapPin, Minus, Plus, Truck } from "lucide-react";
-import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Direction, Tracking } from "@/lib/contracts";
 import { route, view, yakutsk, type Location } from "./geometry";
-
-const Layers = lazy(() => import("./layers").then(({ Layers }) => ({ default: Layers })).catch(() => ({ default: memo(function Unavailable() { return null; }) })));
+import { Layers } from "./layers";
 
 function useMap(destination?: Location, detail = false) {
   const container = useRef<HTMLDivElement>(null);
@@ -74,6 +73,7 @@ export function RouteMap({ destination, status, directions, onSelect }: Pick<Tra
   directions?: Direction[]; onSelect?: (id: string) => void;
 }) {
   const { container, camera, zoom, setZoom } = useMap(destination, !directions);
+  const [enhance, setEnhance] = useState(false);
   const line = useMemo(() => route(destination), [destination]);
   const origin = camera.pixel(yakutsk.lng, yakutsk.lat);
   const target = camera.pixel(destination.lng, destination.lat);
@@ -85,8 +85,9 @@ export function RouteMap({ destination, status, directions, onSelect }: Pick<Tra
   const selectable = directions?.filter(d => d.name !== destination.name && d.active);
   const label = `Якутск → ${destination.name}`;
   return <figure aria-label={label} className="min-w-0">
-    <div ref={container} className={`relative isolate overflow-hidden rounded-lg bg-[#e6eef4] select-none ${directions ? "h-[292px] lg:h-[390px]" : "h-[270px]"}`}>
-      <Suspense fallback={null}><Layers camera={camera} line={line} /></Suspense>
+    <div ref={container} onClick={() => setEnhance(true)}
+      className={`relative isolate overflow-hidden rounded-lg bg-[#e6eef4] select-none ${directions ? "h-[292px] lg:h-[390px]" : "h-[270px]"}`}>
+      <Layers camera={camera} line={line} enhance={enhance} />
       {onSelect && selectable && <Stops camera={camera} directions={selectable} labels={[from, to, origin, target]}
         choose={id => { setZoom(1); onSelect(id); }} />}
       <div className="pointer-events-none absolute inset-0 text-[13px] font-extrabold">
@@ -130,7 +131,7 @@ export function PointPicker({ lat, lng, onSelect }: {
       const [lng, lat] = camera.coordinates(event.clientX - bounds.left, event.clientY - bounds.top);
       onSelect(Number(lat.toFixed(5)), Number(lng.toFixed(5)));
     }}>
-    <Suspense fallback={null}><Layers camera={camera} line={[]} /></Suspense>
+    <Layers camera={camera} />
     <span className="absolute rounded bg-white px-1 text-xs font-bold" style={origin}>• Якутск</span>
     {inside(pin, camera) && <MapPin className="absolute -translate-x-1/2 -translate-y-full fill-primary text-white" size={30} style={pin} />}
     {smallPrint}
