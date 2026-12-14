@@ -1,0 +1,68 @@
+import Image from "next/image";
+import { useState } from "react";
+import { Minus, Package, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { Item, Product } from "@/lib/contracts";
+import { formatMoney, formatUnit, formatVolume, formatWeight } from "@/lib/format";
+import { MAX_QUANTITY } from "@/lib/order";
+
+export function Photo({ product }: { product: Product }) {
+  const [failed, setFailed] = useState(false);
+  return <div className="grid aspect-[3/2] place-items-center">
+    {failed ? <Package size={52} className="text-muted-foreground" aria-label="Фото недоступно" /> :
+      <Image unoptimized loading="eager" src={product.image} alt="" width={800} height={534} onError={() => setFailed(true)} />}
+  </div>;
+}
+
+type Actions = { quantity: number; name: string; onChange: (n: number) => void; disabled?: boolean };
+
+export function Stepper({ quantity, name, onChange, disabled }: Actions) {
+  return <div className="flex items-center justify-between rounded-xl bg-secondary font-bold text-primary">
+    <Button size="icon" variant="ghost" disabled={disabled} aria-label={"Уменьшить количество · " + name}
+      onClick={() => onChange(quantity - 1)}><Minus size={19} /></Button>
+    <span className="min-w-0 text-center text-sm wrap-anywhere">{quantity}</span>
+    <Button size="icon" variant="ghost" disabled={disabled || quantity >= MAX_QUANTITY}
+      aria-label={"Увеличить количество · " + name} onClick={() => onChange(quantity + 1)}><Plus size={19} /></Button>
+  </div>;
+}
+
+function ProductCard({ product: p, quantity, onChange, disabled }: Omit<Actions, "name"> & { product: Product }) {
+  return <article className="flex min-w-0 flex-col gap-2 wrap-anywhere">
+    <Photo product={p} />
+    <h2 className="mt-1 text-base leading-tight font-extrabold sm:text-xl">{p.name}</h2>
+    <p className="text-xs font-semibold text-muted-foreground sm:text-sm">
+      {formatWeight(p.weightG)} · {formatVolume(p.volumeCm3)}
+    </p>
+    <p className="mt-auto pt-2 text-lg font-extrabold sm:text-2xl">{formatMoney(p.priceKop)}
+      <span className="text-xs font-medium text-muted-foreground sm:text-sm"> / {p.unit}</span>
+    </p>
+    <p aria-live="polite" className="text-xs font-semibold sm:text-sm">
+      {formatUnit(quantity || 1, p.unit)} → {formatUnit((quantity || 1) * p.inside, p.insideUnit)}
+    </p>
+    {quantity > 0 ? <Stepper name={p.name} {...{ quantity, onChange, disabled }} /> :
+      <Button variant="secondary" aria-label={"Добавить · " + p.name} disabled={disabled} className="px-2 text-primary"
+        onClick={event => {
+          const card = event.currentTarget.closest("article");
+          onChange(1);
+          requestAnimationFrame(() => card?.querySelector<HTMLButtonElement>("button:last-child")?.focus({ preventScroll: true }));
+        }}><Plus size={18} aria-hidden />Добавить</Button>}
+  </article>;
+}
+
+export function Products({ products, items, update, disabled }: {
+  products: Product[]; items: Item[]; update: (items: Item[]) => void; disabled: boolean;
+}) {
+  if (!products.length) return <form><p>Продуктов пока нет. Можно отправить свой груз.</p><Button variant="link" type="submit">Повторить</Button></form>;
+  return <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-8 md:grid-cols-3 lg:grid-cols-4">
+    {products.map(product => {
+      const index = items.findIndex(i => i.kind === "product" && i.productId === product.id);
+      return <ProductCard key={product.id} product={product} quantity={items[index]?.quantity ?? 0} disabled={disabled}
+        onChange={quantity => {
+          const next = items.slice();
+          if (!quantity) next.splice(index, 1);
+          else next[index < 0 ? items.length : index] = { kind: "product", productId: product.id, quantity };
+          update(next);
+        }} />;
+    })}
+  </div>;
+}

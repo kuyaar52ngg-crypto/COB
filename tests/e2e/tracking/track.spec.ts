@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+import { loginCustomer } from "../customer";
+import { resetDispatcherAttempts } from "../dispatcher/fixtures";
+import { basket, buyer } from "../shop/basket";
+import { yakutskDate } from "../../../src/lib/format";
+
+test("Защищённая ссылка: подтверждение, ручное копирование, карта без WebGL и замена", async ({ page, browser, baseURL }) => {
+  await loginCustomer(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Куда/ }).click();
+  await page.getByRole("combobox").fill("Мирный");
+  await page.keyboard.press("Enter");
+  await basket(page);
+  await buyer(page);
+  const confirmation = page.waitForResponse("**/api/orders");
+  await page.getByRole("button", { name: "Подтвердить заявку" }).click();
+  const { data: receipt } = await (await confirmation).json();
+  await page.getByRole("button", { name: "Показать ссылку" }).click();
+  const link = await page.getByLabel("Скопируйте ссылку вручную").inputValue();
+  expect(link.startsWith(baseURL + "/track#")).toBe(true);
+  const token = new URL(link).hash.slice(1);
+  expect(token.length).toBe(128);
+  expect((await page.content()).includes(token)).toBe(false);
+  await page.getByRole("button", { name: "Отследить заявку" }).click();
+  await expect(page.getByRole("heading", { name: "Подтверждена" })).toBeVisible();
+
+  const viewer = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const desk = await browser.newPage();
+  try {
+    await viewer.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+    let leaked = false;
+    viewer.on("request", r => { if (r.url().includes(token) || r.headers().referer?.includes(token)) leaked = true; });
+    await viewer.goto(baseURL + "/track");
+    const field = viewer.getByLabel("Персональная ссылка");
+    await field.fill(receipt.number);
+    await viewer.getByRole("button", { name: "Показать статус" }).click();
+    await expect(viewer.getByText(/Вставьте полную ссылку/)).toBeVisible();
+    await field.fill(link);
+    await field.press("Enter");
+    await expect(viewer.getByRole("figure", { name: /Мирный/ })).toBeVisible();
+    expect(await viewer.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await viewer.setViewportSize({ width: 1440, height: 960 });
+    await viewer.reload();
+    await expect(viewer.getByRole("heading", { name: "Подтверждена" })).toBeVisible();
+    const html = await viewer.content();
+    expect(html.includes(token) || html.includes("buyer@example.invalid") || html.includes("Пробный заказчик")).toBe(false);
+    expect(leaked).toBe(false);
+
+    await resetDispatcherAttempts();
+    await desk.goto(baseURL + "/login");
+    await desk.getByLabel("Почта или логин").fill(process.env.DISPATCHER_LOGIN!);
+    await desk.getByLabel("Пароль").fill(process.env.DISPATCHER_PASSWORD!);
+    await desk.getByRole("button", { name: "Войти", exact: true }).click();
+    await expect(desk).toHaveURL(/\/dispatcher$/);
+    await desk.getByLabel("Дата отправления").fill(yakutskDate(receipt.departureAt));
+    await desk.getByLabel("Направление").selectOption({ label: "Мирный" });
+    await desk.getByRole("button", { name: "Применить" }).click();
+    await expect(desk.getByText("Рейсов · 1", { exact: true })).toBeVisible();
+    await desk.getByRole("button", { name: /Заявки.*Мирный/ }).click();
+    const order = desk.getByRole("article").filter({ hasText: receipt.number });
+    await order.getByRole("button", { name: "Заменить ссылку" }).click();
+    await desk.getByLabel("Контакт из заявки").fill("wrong@example.invalid");
+    await desk.getByRole("button", { name: "Подтвердить замену" }).click();
+    await expect(desk.getByText(/Контакт не совпадает/)).toBeVisible();
+    await desk.getByLabel("Контакт из заявки").fill("buyer@example.invalid");
+    await desk.getByRole("button", { name: "Подтвердить замену" }).click();
+    await desk.getByRole("button", { name: "Показать ссылку" }).click();
+    const replacement = await desk.getByLabel("Скопируйте ссылку вручную").inputValue();
+    await desk.getByRole("button", { name: "Готово" }).click();
+    await viewer.getByRole("button", { name: "Обновить статус" }).click();
+    await expect(viewer.getByText(/Ссылка недействительна/)).toBeVisible();
+    await expect(viewer.getByText(receipt.number, { exact: false })).toHaveCount(0);
+    await viewer.goto(replacement);
+    await expect(viewer.getByRole("heading", { name: "Подтверждена" })).toBeVisible();
+    await expect(viewer.getByText(receipt.number, { exact: false })).toBeVisible();
+  } finally {
+    await desk.close();
+    await viewer.close();
+  }
+});

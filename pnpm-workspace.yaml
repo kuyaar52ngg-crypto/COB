@@ -1,0 +1,11 @@
+# Пакеты содержат готовые бинарные файлы. Ссылки PostgreSQL восстанавливаются при запуске.
+allowBuilds:
+  esbuild: false
+  '@embedded-postgres/linux-x64': false
+  '@embedded-postgres/linux-ia32': false
+  '@embedded-postgres/linux-ppc64': false
+  '@embedded-postgres/linux-arm': false
+  '@embedded-postgres/linux-arm64': false
+  '@embedded-postgres/darwin-x64': false
+  '@embedded-postgres/darwin-arm64': false
+  '@embedded-postgres/windows-x64': false
