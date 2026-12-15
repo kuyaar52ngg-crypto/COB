@@ -89,6 +89,11 @@ export type Tracking = {
   events: Timeline[];
 };
 
+export type TrackedOrder = Pick<Tracking, "number" | "status" | "departureAt"> & {
+  id: string;
+  destination: string;
+};
+
 export type Issue = {
   code: string;
   message: string;

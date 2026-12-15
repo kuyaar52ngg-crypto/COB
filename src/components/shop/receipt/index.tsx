@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { Receipt } from "@/lib/contracts";
 import { ShareLink } from "@/components/tracking/share";
 
@@ -14,10 +15,13 @@ export function createTrackingToken(): string | undefined {
 }
 
 export function ReceiptLink({ receipt, token }: { receipt: Receipt; token?: string }) {
-  return <section className="mb-6 grid gap-3">
+  return <section className="mb-6 grid gap-3 [&_button]:rounded-full">
     {token && receipt.trackingValid && receipt.trackingProof ? <>
       <p className="text-sm text-muted-foreground">Сохраните ссылку. По ней видны только маршрут и история доставки.</p>
       <ShareLink token={token + receipt.trackingProof} allowOpen />
-    </> : <p className="text-sm">Статус доступен в «Моих заявках». За новой ссылкой обратитесь к диспетчеру.</p>}
+    </> : <p className="text-sm">
+      Посмотреть статус и скопировать ссылку можно в разделе{" "}
+      <Link href="/track" prefetch={false} className="font-bold text-primary hover:underline">«Отследить груз»</Link>.
+    </p>}
   </section>;
 }

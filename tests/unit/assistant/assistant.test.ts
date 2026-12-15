@@ -31,8 +31,12 @@ describe("assistant", () => {
     const oidc = vi.fn(() => "test-oidc");
     expect(providerConfig({ ASSISTANT_PROVIDER: "local", VERCEL: "1", AI_GATEWAY_MODEL: FREE_GATEWAY_MODEL }, oidc)).toBeUndefined();
     expect(providerConfig({ ASSISTANT_PROVIDER: "vercel", VERCEL: "1", AI_GATEWAY_MODEL: "nvidia/paid" }, oidc)).toBeUndefined();
-    expect(providerConfig({ ASSISTANT_PROVIDER: "openrouter", OPENROUTER_API_KEY: "test-key", OPENROUTER_MODEL: "provider/paid" }, oidc)).toBeUndefined();
-    expect(providerConfig({ ASSISTANT_PROVIDER: "openrouter", OPENROUTER_MODEL: "provider/approved:free" }, oidc)).toBeUndefined();
+    expect(providerConfig({ ASSISTANT_PROVIDER: "openrouter", OPENROUTER_MODEL: "provider/paid" }, oidc)).toBeUndefined();
+    const none = async () => null;
+    const candidate = providerConfig({ ASSISTANT_PROVIDER: "openrouter", OPENROUTER_MODEL: "provider/approved:free" }, oidc, none)!;
+    const unused = vi.fn<typeof fetch>();
+    await expect(askProvider(candidate, modelInput("cargo"), unused)).resolves.toBeUndefined();
+    expect(unused).not.toHaveBeenCalled();
     const config = providerConfig({ ASSISTANT_PROVIDER: "vercel", VERCEL: "1", AI_GATEWAY_MODEL: FREE_GATEWAY_MODEL }, oidc);
     expect(config).toBeDefined();
     expect(oidc).not.toHaveBeenCalled();
@@ -54,8 +58,8 @@ describe("assistant", () => {
 
   it("обрывает ожидание провайдера и ограничивает тело без Content-Length", async () => {
     const config = providerConfig({
-      ASSISTANT_PROVIDER: "openrouter", OPENROUTER_API_KEY: "test-key", OPENROUTER_MODEL: "provider/approved:free",
-    });
+      ASSISTANT_PROVIDER: "openrouter", OPENROUTER_MODEL: "provider/approved:free",
+    }, undefined, async () => "test-only-provider-token");
     if (!config) throw new Error("Конфигурация не создана.");
     const send = vi.fn<typeof fetch>(async (_endpoint, options) => new Promise((_, reject) => {
       options?.signal?.addEventListener("abort", () => reject(options.signal?.reason), { once: true });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronDown, MapPin, Search, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -42,28 +42,29 @@ export function Destination({ directions, selected, onSelect, disabled }: RouteP
       setOpen(value);
     }}>
       <DialogTrigger asChild>
-        <button type="button" className="shop-route" disabled={disabled || !directions.length}>
-          <MapPin size={23} className="text-primary" aria-hidden />
-          <span><small>Откуда</small>Якутск</span>
-          <ArrowRight size={19} className="text-muted-foreground" aria-hidden />
+        <button type="button" disabled={disabled || !directions.length}
+          className="group grid w-full grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-3 rounded-2xl border border-primary/40 bg-white/65 px-4 py-4 text-left text-lg leading-tight font-bold tracking-[-.035em] transition-colors enabled:hover:border-primary enabled:hover:bg-white disabled:opacity-65 motion-reduce:transition-none sm:gap-x-5 sm:px-5 sm:text-xl">
+          <span><small className="mb-1.5 block text-xs font-medium tracking-normal text-muted-foreground">Откуда</small>Якутск</span>
+          <ArrowRight size={22} strokeWidth={1.5} className="mt-4 text-primary" aria-hidden />
           <span className="min-w-0 wrap-anywhere">
-            <small>Куда</small>{selected?.name ?? "Выбрать пункт"}
+            <small className="mb-1.5 block text-xs font-medium tracking-normal text-muted-foreground">Куда</small>
+            {selected?.name ?? "Выбрать пункт"}
           </span>
-          <ChevronDown size={19} aria-hidden />
+          <ChevronDown size={20} className="text-primary motion-safe:transition-transform motion-safe:group-enabled:group-hover:translate-y-0.5" aria-hidden />
         </button>
       </DialogTrigger>
-      <DialogContent className="bg-white" onOpenAutoFocus={e => {
+      <DialogContent className="gap-4 rounded-[1.5rem] bg-background p-5 sm:p-7" onOpenAutoFocus={e => {
         e.preventDefault();
         field.current?.focus();
       }}>
         <div>
-          <DialogTitle className="pr-8 text-xl font-extrabold">Куда отправить груз?</DialogTitle>
+          <DialogTitle className="pr-8 text-2xl font-bold tracking-tight">Куда отправить груз?</DialogTitle>
           <DialogDescription className="mt-1 text-sm text-muted-foreground">Отправление из Якутска</DialogDescription>
         </div>
         <div className="relative">
           <Search className="absolute top-3 left-3 text-muted-foreground" size={19} aria-hidden />
           <Input ref={field} role="combobox" aria-label="Пункт или район" placeholder="Пункт или район"
-            autoComplete="off" className="px-10" aria-expanded aria-autocomplete="list" aria-controls={listId}
+            autoComplete="off" className="bg-white/80 px-10" aria-expanded aria-autocomplete="list" aria-controls={listId}
             aria-activedescendant={matches[index] ? listId + index : undefined} value={search}
             onChange={e => changeSearch(e.target.value)}
             onKeyDown={e => {
@@ -83,7 +84,7 @@ export function Destination({ directions, selected, onSelect, disabled }: RouteP
             <X aria-hidden size={18} />
           </Button>}
         </div>
-        <ul id={listId} role="listbox" aria-label="Пункты назначения" className="-mx-2 max-h-[50dvh] overflow-y-auto">
+        <ul id={listId} role="listbox" aria-label="Пункты назначения" className="-mx-2 max-h-[min(50dvh,24rem)] overflow-y-auto overscroll-contain">
           {matches.map((direction, position) => (
             <li role="option" key={direction.id} id={listId + position} aria-selected={index === position}
               onMouseDown={e => e.preventDefault()} onClick={() => select(direction)}

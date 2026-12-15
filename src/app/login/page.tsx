@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { Login } from "@/components/account/login";
 
-export const metadata = { title: "Вход | Северный рейс" };
+export const metadata = { title: "Вход | COB" };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; expired?: string }> }) {
   const { next, expired } = await searchParams;

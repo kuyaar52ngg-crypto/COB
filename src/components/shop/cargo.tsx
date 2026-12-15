@@ -92,7 +92,7 @@ function CargoForm({ existing, save, disabled }: Props) {
         <Field label="Вес, кг" id="weightKg" inputMode="decimal" placeholder="13" error={errors.weightKg?.message}
           {...register("weightKg", { onChange: () => { setEstimate(undefined); setMessage(""); } })} />
       </div>
-      {photo ? <div className="grid min-w-0 gap-2 rounded-xl border border-border p-3 text-sm">
+      {photo ? <div className="grid min-w-0 gap-2 rounded-2xl border border-border bg-white/65 p-3 text-sm">
         <div className="flex min-w-0 items-center gap-2">
           <Camera size={18} aria-hidden />
           <span className="min-w-0 flex-1 truncate">{photo.name}</span>
@@ -103,7 +103,7 @@ function CargoForm({ existing, save, disabled }: Props) {
             checked={consent} onChange={event => setConsent(event.target.checked)} />
           Разрешаю отправить фото и вес внешнему ИИ для оценки объёма. На фото нет людей, документов и адресов.
         </label>
-      </div> : <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border border-dashed border-input px-3 py-2 hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
+      </div> : <label className="flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-input bg-white/65 px-4 py-3 hover:bg-muted focus-within:ring-2 focus-within:ring-primary">
         <input className="sr-only" type="file" accept={PHOTO_TYPES.join(",")} aria-label="Фото груза"
           onChange={event => { select(event.target.files?.[0]); event.target.value = ""; }} />
         <Camera size={20} className="shrink-0 text-primary" aria-hidden />
@@ -112,14 +112,14 @@ function CargoForm({ existing, save, disabled }: Props) {
         </span>
       </label>}
       {message && <p role="alert" className="text-sm text-amber-800">{message}</p>}
-      <div className="rounded-xl bg-muted p-3 text-sm" role="status">
+      <div className="rounded-2xl bg-secondary p-4 text-sm text-secondary-foreground" role="status">
         {weight.success && <p className="font-bold">
           По {estimate ? "фото и весу" : "весу"} ≈ {formatVolume(estimatedVolume({ weightKg: weight.data, estimate }))} за упаковку
         </p>}
         <p>Это оценка, не обмер. Для нестандартного или объёмного груза уточните размеры у оператора перед отправкой.</p>
         {estimate && <Button size="sm" variant="link" className="px-0" onClick={clearPhoto}>Считать только по весу</Button>}
       </div>
-      <Button type="submit" size="lg" disabled={isSubmitting || (!!photo && !consent)}>
+      <Button type="submit" size="lg" className="rounded-full px-3" disabled={isSubmitting || (!!photo && !consent)}>
         {photo ? (isSubmitting ? "Оцениваем фото…" : "Оценить по фото") : existing ? "Сохранить" : "Добавить в заявку"}
       </Button>
     </fieldset>
@@ -136,10 +136,10 @@ export function CargoDialog({ existing, save, disabled }: Props) {
         <PackagePlus size={19} aria-hidden />Добавить свой груз
       </Button>}
     </DialogTrigger>
-    <DialogContent className="grid-cols-1 bg-white p-4 sm:p-6">
-      <DialogTitle className="pr-8 text-xl font-extrabold">{existing ? "Изменить груз" : "Добавить свой груз"}</DialogTitle>
+    <DialogContent className="grid-cols-1 rounded-[1.5rem] bg-background p-5 sm:p-7">
+      <DialogTitle className="pr-7 text-2xl font-bold tracking-[-.04em] sm:text-3xl">{existing ? "Изменить груз" : "Добавить свой груз"}</DialogTitle>
       <DialogDescription className="text-sm text-muted-foreground">
-        Введите вес одной упаковки. Объём оценим по весу или по фото и весу. Оплачивается только доставка.
+        Укажите вес одной упаковки. Объём оценим по весу или по весу и фото. Вы платите только за доставку.
       </DialogDescription>
       <CargoForm existing={existing} disabled={disabled} save={item => { save(item); setOpen(false); }} />
     </DialogContent>

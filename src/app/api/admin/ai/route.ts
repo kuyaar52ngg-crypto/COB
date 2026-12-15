@@ -1,7 +1,8 @@
 import { isAdmin, sameOrigin } from "@/server/access";
 import { boundedText, BodyTooLarge } from "@/server/assistant/body";
 import { AIUnavailableError, listModels } from "@/server/ai/provider";
-import { command, StaleSettings, updateAISettings } from "@/server/ai/settings";
+import { changeProviderKey, command, StaleSettings, updateAISettings } from "@/server/ai/settings";
+import { VaultUnavailable } from "@/server/ai/vault";
 import { checkRateLimit } from "@/server/limits";
 
 function reply(payload: object, status = 200) {
@@ -18,11 +19,19 @@ export async function POST(request: Request) {
     const parsed = command.safeParse(JSON.parse(raw));
     if (!parsed.success) return reply({ error: "Проверьте параметры." }, 422);
     const input = parsed.data;
-    // Emergency off never depends on external connectivity, a key or the listing quota.
-    if (input.action !== "disable" && !await checkRateLimit("ai-settings", "admin", 24, 60_000)) {
+    if (input.action === "setKey") {
+      const url = new URL(request.url);
+      const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+      if (url.protocol !== "https:" && process.env.VERCEL !== "1" && !loopback) {
+        return reply({ error: "Ввод ключа доступен только по HTTPS." }, 403);
+      }
+    }
+    // Emergency off and deletion never depend on a provider key or the listing quota.
+    if (input.action !== "disable" && input.action !== "deleteKey" && !await checkRateLimit("ai-settings", "admin", 24, 60_000)) {
       return reply({ error: "Подождите минуту и попробуйте снова." }, 429);
     }
     if (input.action === "models") return reply(await listModels(input.provider));
+    if (input.action === "setKey" || input.action === "deleteKey") return reply(await changeProviderKey(input));
     return reply({ settings: await updateAISettings(input) });
   } catch (error) {
     if (error instanceof BodyTooLarge) return reply({ error: "Слишком большой запрос." }, 413);
@@ -32,8 +41,9 @@ export async function POST(request: Request) {
       return reply({ error: "Выберите доступные модели из обновлённого списка." }, 422);
     }
     if (error instanceof AIUnavailableError && error.code === "UNCONFIGURED") {
-      return reply({ error: "На сервере нет ключа этого провайдера." }, 503);
+      return reply({ error: "Ключ этого провайдера не сохранён или недоступен." }, 503);
     }
+    if (error instanceof VaultUnavailable) return reply({ error: "Хранилище ключей недоступно." }, 503);
     return reply({ error: "Не удалось выполнить запрос. Проверьте подключение и доступ к моделям." }, 503);
   }
 }

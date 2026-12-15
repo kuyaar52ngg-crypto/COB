@@ -43,12 +43,12 @@ export function ProductEditor({ item, saved, saving }: Props) {
       <Field label="Название товара" error={errors.name?.message}>
         <Input {...register("name")} aria-invalid={!!errors.name} />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid gap-3 min-[360px]:grid-cols-2">
         <Field label="Цена, ₽" error={errors.price?.message}>
           <Input inputMode="decimal" {...register("price")} aria-invalid={!!errors.price} />
         </Field>
         <Field label="Единица продажи" error={errors.unit?.message}>
-          <select className="h-11 rounded-xl border border-input px-2" {...register("unit")}>
+          <select className="h-11 min-w-0 rounded-xl border border-input bg-white/70 px-2 text-base font-medium" {...register("unit")}>
             {units.map(unit => <option key={unit}>{unit}</option>)}
           </select>
         </Field>
@@ -62,18 +62,18 @@ export function ProductEditor({ item, saved, saving }: Props) {
           <Input inputMode="numeric" {...register("inside")} aria-invalid={!!errors.inside} />
         </Field>
         <Field label="Что внутри" error={errors.insideUnit?.message}>
-          <select className="h-11 rounded-xl border border-input px-2" {...register("insideUnit")}>
+          <select className="h-11 min-w-0 rounded-xl border border-input bg-white/70 px-2 text-base font-medium" {...register("insideUnit")}>
             {units.map(unit => <option key={unit}>{unit}</option>)}
           </select>
         </Field>
       </div>
-      <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
-        <input className="size-5 accent-primary" type="checkbox" {...register("available")} />
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-muted px-3 py-2 text-sm font-bold">
+        <input className="size-5 shrink-0 accent-primary" type="checkbox" {...register("available")} />
         Показывать на витрине
       </label>
       <Alert message={errors.root?.message ?? (Object.keys(errors).length ? "Проверьте поля товара." : "")} />
       {errors.root && <a href="/admin" className="text-sm font-bold text-primary underline">Обновить страницу</a>}
-      <Button type="submit">{isSubmitting ? "Сохраняем…" : "Сохранить"}</Button>
+      <Button type="submit" className="rounded-full">{isSubmitting ? "Сохраняем…" : "Сохранить"}</Button>
     </fieldset>
   </form>;
 }

@@ -1,33 +1,80 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 import { directions, flights, getDb, orders, statusEvents } from "@/db";
-import type { Result, Tracking } from "@/lib/contracts";
+import type { Result, TrackedOrder, Tracking } from "@/lib/contracts";
 import { normalizeContact } from "@/lib/order";
-import { linkVersion, tokenHash } from "./tokens";
+import { isTrackingOrderId, parseTrackingToken } from "@/lib/tracking-link";
+import { ownedOrders } from "@/server/account";
+import { createOwnerLinkToken, linkVersion, tokenHash, verifyOwnerLinkSignature } from "./tokens";
 
 type NextStatus = "in_transit" | "delivered";
 const missing = { ok: false, error: { code: "NOT_FOUND", message: "Заявка не найдена." } } as const;
 const invalidLink = { ok: false, error: { code: "NOT_FOUND", message: "Ссылка недействительна. Запросите новую у диспетчера." } } as const;
 
-export async function track(token?: string): Promise<Result<Tracking>> {
-  if (!token || !/^[a-f0-9]{128}$/.test(token)) return invalidLink;
-  // Одна выборка: статус и события относятся к одному снимку, без контакта и состава.
-  const rows = await getDb().select({
-    number: orders.number, status: orders.status, departureAt: flights.departureAt,
-    name: directions.name, lat: directions.lat, lng: directions.lng,
+const trackingColumns = {
+  number: orders.number, status: orders.status, departureAt: flights.departureAt, name: directions.name,
+};
+
+function readTracking(where: SQL) {
+  // Статус, этапы и текущая версия ссылки относятся к одному снимку.
+  return getDb().select({
+    ...trackingColumns, lat: directions.lat, lng: directions.lng,
+    ownerId: orders.ownerId, hash: orders.trackingHash,
     step: statusEvents.status, at: statusEvents.at,
   }).from(orders)
-    .innerJoin(flights, eq(orders.flightId, flights.id))
-    .innerJoin(directions, eq(flights.directionId, directions.id))
-    .innerJoin(statusEvents, eq(orders.id, statusEvents.orderId))
-    .where(eq(orders.trackingHash, tokenHash(token))).orderBy(statusEvents.at);
-  if (!rows.length) return invalidLink;
+    .innerJoin(flights, eq(flights.id, orders.flightId))
+    .innerJoin(directions, eq(directions.id, flights.directionId))
+    .innerJoin(statusEvents, eq(statusEvents.orderId, orders.id))
+    .where(where).orderBy(statusEvents.at);
+}
+
+function trackingResult(rows: Awaited<ReturnType<typeof readTracking>>): Result<Tracking> {
   const { number, status, departureAt, name, lat, lng } = rows[0];
   return { ok: true, data: {
     number, status, departureAt: departureAt.toISOString(), destination: { name, lat, lng },
     events: rows.map(({ step, at }) => ({ status: step, at: at.toISOString() })),
   } };
+}
+
+function ownedShipment(id: string, ownerId: string) {
+  return sql<boolean>`${eq(orders.id, id)} AND ${ownedOrders(ownerId)}`;
+}
+
+export async function track(token?: string): Promise<Result<Tracking>> {
+  const access = parseTrackingToken(token);
+  if (!access) return invalidLink;
+  const rows = await readTracking(access.kind === "legacy"
+    ? eq(orders.trackingHash, tokenHash(access.token))
+    : eq(orders.id, access.id));
+  if (!rows.length) return invalidLink;
+  const { ownerId, hash } = rows[0];
+  if (access.kind === "owner"
+    && (!ownerId || !verifyOwnerLinkSignature(access.signature, access.id, ownerId, hash))) return invalidLink;
+  return trackingResult(rows);
+}
+
+export async function listOwnedTracking(ownerId: string): Promise<Result<TrackedOrder[]>> {
+  const rows = await getDb().select({ id: orders.id, ...trackingColumns }).from(orders)
+    .innerJoin(flights, eq(flights.id, orders.flightId))
+    .innerJoin(directions, eq(directions.id, flights.directionId))
+    .where(ownedOrders(ownerId)).orderBy(desc(orders.createdAt), orders.id);
+  return { ok: true, data: rows.map(({ name, departureAt, ...row }) => ({
+    ...row, departureAt: departureAt.toISOString(), destination: name,
+  })) };
+}
+
+export async function trackOwned(id: string, ownerId: string): Promise<Result<Tracking>> {
+  if (!isTrackingOrderId(id)) return missing;
+  const rows = await readTracking(ownedShipment(id, ownerId));
+  return rows.length ? trackingResult(rows) : missing;
+}
+
+export async function shareOwned(id: string, ownerId: string): Promise<Result<{ token: string }>> {
+  if (!isTrackingOrderId(id)) return missing;
+  const [row] = await getDb().select({ hash: orders.trackingHash }).from(orders)
+    .where(ownedShipment(id, ownerId));
+  return row ? { ok: true, data: { token: createOwnerLinkToken(id, ownerId, row.hash) } } : missing;
 }
 
 export async function advance(id: string, status: NextStatus): Promise<Result<{ status: NextStatus }>> {

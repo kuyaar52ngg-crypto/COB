@@ -20,18 +20,18 @@ function draftFor(tariff: DeliveryTariff | null) {
 function Preview({ tariff, enabled }: { tariff?: Tariff; enabled: boolean }) {
   // Контрольная заявка: по массе 1%, по объёму 1,25%. Доставка по базе — 5 000 ₽.
   const supplement = !enabled ? 0 : tariff ? Number(fuelCost(tariff, 200_000, CAPACITY_CM3)) : null;
-  return <aside className="grid min-w-0 gap-4 rounded-xl bg-muted p-5 sm:p-6" aria-labelledby="example">
+  return <aside className="grid min-w-0 gap-5 rounded-2xl border border-border bg-muted p-4 sm:p-7" aria-labelledby="example">
     <div>
-      <h2 id="example" className="flex items-center gap-2 text-lg font-extrabold">
+      <h2 id="example" className="flex items-center gap-2 text-xl font-extrabold tracking-tight sm:text-2xl">
         <Fuel className="shrink-0 text-primary" size={20} aria-hidden /> Пример расчёта
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">40 кг и 0,20 м³ · 1,25% рейса по объёму</p>
     </div>
-    <dl aria-live="polite" className="grid gap-3 text-sm [&>div]:flex [&>div]:justify-between [&>div]:gap-3 [&_dd]:text-right [&_dd]:font-bold">
+    <dl aria-live="polite" className="grid gap-3 border-t border-border pt-5 text-sm [&>div]:flex [&>div]:flex-wrap [&>div]:justify-between [&>div]:gap-x-3 [&_dd]:text-right [&_dd]:font-bold">
       {tariff && enabled && <div><dt>Топливо на весь рейс</dt><dd>{formatMoney(Number(fuelCost(tariff)))}</dd></div>}
       <div><dt>Базовая доставка</dt><dd>5 000 ₽</dd></div>
       <div><dt>Доля топлива в заявке</dt><dd>{supplement == null ? "—" : formatMoney(supplement)}</dd></div>
-      <div className="border-t border-border pt-4 text-lg font-extrabold"><dt>Доставка</dt><dd>{supplement == null ? "—" : formatMoney(500_000 + supplement)}</dd></div>
+      <div className="border-t border-dashed border-input pt-4 text-xl font-extrabold tracking-tight text-primary"><dt>Доставка</dt><dd>{supplement == null ? "—" : formatMoney(500_000 + supplement)}</dd></div>
     </dl>
     <p className="text-sm leading-relaxed text-muted-foreground">
       {!enabled ? "Топливо не учитывается. Действует базовый тариф." : !tariff ? "Заполните три поля, чтобы увидеть доплату до сохранения."
@@ -94,12 +94,12 @@ export function DeliveryEditor({ routes }: { routes: DeliveryRoute[] }) {
     }
   }
 
-  return <div className="grid items-start gap-8 border-t border-border pt-6 lg:grid-cols-[1fr_380px] lg:gap-16">
-    <form noValidate onSubmit={submit} className="min-w-0">
+  return <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-8">
+    <form noValidate onSubmit={submit} className="min-w-0 rounded-2xl border border-border bg-white/55 p-4 sm:p-7 [&_input:not([type=checkbox])]:bg-white">
       <fieldset disabled={busy} className="grid min-w-0 gap-5">
         <label className="grid min-w-0 gap-2">
           <span className="flex items-center gap-2 text-sm font-bold"><Route size={18} className="text-primary" aria-hidden />Из Якутска в</span>
-          <select className="h-12 w-full min-w-0 rounded-xl border border-input bg-background px-3 font-bold" value={id}
+          <select className="h-12 w-full min-w-0 truncate rounded-xl border border-input bg-white px-3 font-bold" value={id}
             onChange={event => { setId(event.target.value); clearNotice(); }}>
             {rows.map(row => <option key={row.id} value={row.id}>
               {row.name}{!row.active ? " · скрыто" : ""}{row.tariff?.enabled ? " · с топливом" : ""}
@@ -118,12 +118,12 @@ export function DeliveryEditor({ routes }: { routes: DeliveryRoute[] }) {
           <Field id="consumption" label="Расход, л/100 км" inputMode="decimal" maxLength={6}
             value={draft.consumption} error={errors.consumption} onChange={e => update({ consumption: e.target.value })} />
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 font-bold">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-muted px-3 py-2 text-sm font-bold">
           <input type="checkbox" checked={draft.enabled} className="size-5 shrink-0 accent-primary"
             onChange={e => update({ enabled: e.target.checked })} />Учитывать топливо в доставке
         </label>
         <p className="text-sm text-muted-foreground">Базовый тариф: 100 ₽/кг или 25 000 ₽/м³, что больше. Без настройки маршрута доплаты нет.</p>
-        <Button type="submit" className="sm:justify-self-start">{busy ? "Сохраняем…" : "Сохранить тариф"}</Button>
+        <Button type="submit" className="rounded-full sm:justify-self-start">{busy ? "Сохраняем…" : "Сохранить тариф"}</Button>
       </fieldset>
       {message && <p className={"mt-3 text-sm font-bold " + (message.ok ? "text-primary" : "text-destructive")}
         role={message.ok ? "status" : "alert"}>{message.text}</p>}

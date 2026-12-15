@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight, PackageOpen } from "lucide-react";
+import { ArrowRight, ShoppingBag } from "lucide-react";
 import { Assistant } from "../assistant";
 import { RouteMap } from "../map";
 import { Button } from "@/components/ui/button";
@@ -69,25 +69,25 @@ export function Shop({ catalog, products, role }: { catalog: Catalog; products: 
     {warning && <p className="shop-width py-3 text-amber-800" role="alert">{warning}</p>}
     {products ? <main className="shop-width pb-24">
       <section aria-labelledby="catalog">
-        <div className="sticky top-0 z-10 mb-6 flex items-center justify-between gap-2 border-b border-border bg-white py-4 sm:mb-10 sm:py-7">
+        <div className="sticky top-0 z-10 mb-6 flex items-center justify-between gap-2 border-b border-border bg-background py-4 sm:mb-10 sm:py-7">
           <h1 id="catalog" className="shop-title">Продукты</h1>
           <Button asChild className="px-3 sm:px-5"><Link href="/" prefetch={false}>К оформлению<ArrowRight size={18} /></Link></Button>
         </div>
         {locked && <p role="alert">Завершите предыдущую заявку, чтобы изменить состав.</p>}
         <Products products={catalog.products} items={cart.items} disabled={disabled} update={updateItems} />
-        <p className="mt-8 text-sm text-muted-foreground">Учебные данные. Цена, вес с упаковкой и объём указаны за единицу продажи.</p>
+        <p className="mt-8 text-sm text-muted-foreground">Цена, вес с упаковкой и объём указаны за единицу продажи.</p>
       </section>
-    </main> : <main className="shop-width pt-7 pb-32 lg:pt-14">
-      <div className="grid items-start gap-5 lg:grid-cols-2 lg:gap-16">
+    </main> : <main className="shop-width pt-8 pb-10 sm:pt-12 lg:pt-[clamp(3.5rem,6vw,6rem)]">
+      <div className="grid items-center gap-6 sm:gap-9 lg:grid-cols-[minmax(0,.88fr)_minmax(0,1.12fr)] lg:gap-[5vw] xl:gap-20">
         <div className="min-w-0">
-          <h1 className="shop-title">Оформить доставку</h1>
-          <p className="mt-2 mb-6 text-muted-foreground lg:mb-9">Из Якутска в северные улусы</p>
+          <h1 className="mb-7 text-[clamp(3rem,14vw,4.75rem)] leading-[1.01] font-[710] tracking-[-.053em] text-balance sm:mb-9 lg:mb-12 lg:text-[clamp(4.25rem,6.65vw,5.95rem)]">
+            Оформить доставку
+          </h1>
           <Route directions={catalog.directions} selected={selected} onSelect={onSelect} flights={catalog.flights} disabled={disabled}>
-            <section className="mt-6 border-t border-border pt-5 lg:mt-8 lg:pt-7">
-              <h2 className="text-xl font-extrabold tracking-tight">Состав заявки</h2>
-              <div className="mt-4 grid gap-3 min-[480px]:grid-cols-2">
-                <Button asChild variant={filled ? "outline" : "default"} className="min-h-12 border-border px-3">
-                  <Link href="/products" prefetch={false}><PackageOpen size={19} />Выбрать товары</Link>
+            <section aria-label="Состав заявки" className="mt-6 sm:mt-8">
+              <div className="grid gap-2.5 min-[480px]:grid-cols-[1fr_1.1fr] lg:grid-cols-[1fr_1.08fr] [&>[data-slot=button]]:min-h-13 [&>[data-slot=button]]:rounded-full [&>[data-slot=button]]:px-3 [&>button]:border-primary/50 [&>button]:text-primary">
+                <Button asChild>
+                  <Link href="/products" prefetch={false}><ShoppingBag size={19} aria-hidden />Выбрать товары</Link>
                 </Button>
                 <CargoDialog disabled={disabled || cart.items.length >= MAX_ITEMS} save={item => updateItems([...cart.items, item])} />
               </div>
@@ -110,9 +110,8 @@ export function Shop({ catalog, products, role }: { catalog: Catalog; products: 
           <Confirm order={order} role={role} />
         </aside>
       </form>}
-      {(!filled || role !== "customer") && <p className="mt-8 text-sm text-muted-foreground">Учебный сервис. Используйте вымышленные данные.</p>}
     </main>}
-    <div id="assistant-slot">
+    <div id="assistant-slot" className={filled && !products ? "max-lg:pb-24" : undefined}>
       {ready && <Assistant cart={cart} checkout={!products} openCart={() => {
         if (products) router.push("/");
         else document.getElementById(filled ? "cart-summary" : "add-cargo")?.focus();

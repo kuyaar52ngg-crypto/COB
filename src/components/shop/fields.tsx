@@ -7,8 +7,8 @@ export function Field({ label, id, error, ...props }: ComponentProps<typeof Inpu
   label: string; id: string; error?: string;
 }) {
   return <div className="min-w-0">
-    <Label htmlFor={id} className="mb-1 block">{label}</Label>
-    <Input id={id} autoComplete="off" aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined} {...props} />
+    <Label htmlFor={id} className="mb-1.5 block">{label}</Label>
+    <Input className="h-12 border-input bg-white/70 px-4" id={id} autoComplete="off" aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined} {...props} />
     {error && <p className="mt-1 text-sm text-destructive" id={id + "-error"}>{error}</p>}
   </div>;
 }

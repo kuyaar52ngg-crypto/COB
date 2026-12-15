@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { AIUnavailableError, complete } from "./provider";
-import { getAISettings } from "./settings";
+import { readInferenceSettings } from "./settings";
 
 export { AIUnavailableError, type Provider } from "./provider";
 export { getAISettings } from "./settings";
@@ -19,7 +19,7 @@ const message = z.strictObject({
   role: z.enum(["system", "user", "assistant"]), content: z.union([text, parts]),
 });
 export type AIMessage = z.infer<typeof message>;
-export type AIInput = { purpose: "staff" | "cargo"; messages: readonly AIMessage[]; signal?: AbortSignal };
+export type AIInput = { purpose: "staff" | "admin" | "cargo"; messages: readonly AIMessage[]; signal?: AbortSignal };
 
 function localImage(url: string) {
   const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(url);
@@ -33,7 +33,7 @@ function localImage(url: string) {
 
 function validated({ purpose, messages }: AIInput) {
   const invalid = new AIUnavailableError("INVALID_INPUT");
-  if ((purpose !== "staff" && purpose !== "cargo") || !Array.isArray(messages) || messages.length > 16) throw invalid;
+  if ((purpose !== "staff" && purpose !== "admin" && purpose !== "cargo") || !Array.isArray(messages) || messages.length > 16) throw invalid;
   const input = z.array(message).min(1).safeParse(messages);
   if (!input.success || !input.data.some(m => m.role === "user")) throw invalid;
   let chars = 0, images = 0;
@@ -63,18 +63,18 @@ const responsesReply = z.object({
 export async function runAI(input: AIInput): Promise<string> {
   try {
     const messages = validated(input);
-    const { provider, textModel, visionModel, enabled, configured } = await getAISettings();
+    const { settings: { provider, textModel, visionModel, enabled }, credential } = await readInferenceSettings();
     if (!enabled) throw new AIUnavailableError("DISABLED");
-    const model = input.purpose === "staff" ? textModel : visionModel;
-    if (!model || !configured) throw new AIUnavailableError("UNCONFIGURED");
+    const model = input.purpose === "cargo" ? visionModel : textModel;
+    if (!model || !credential) throw new AIUnavailableError("UNCONFIGURED");
 
     const timeout = AbortSignal.timeout(12_000);
     const signal = input.signal ? AbortSignal.any([timeout, input.signal]) : timeout;
     signal.throwIfAborted();
-    const limit = input.purpose === "staff" ? 1200 : 800;
+    const limit = input.purpose === "cargo" ? 800 : input.purpose === "admin" ? 1500 : 1200;
     let answer: string;
     if (provider === "openai") {
-      const response = await complete(provider, {
+      const response = await complete(provider, credential, {
         model, stream: false, store: false, max_output_tokens: limit,
         ...(model.startsWith("gpt-4") ? {} : { reasoning: { effort: "low" } }),
         input: messages.map(({ role, content }) => ({
@@ -87,7 +87,7 @@ export async function runAI(input: AIInput): Promise<string> {
         .flatMap(item => item.content ?? []).filter(part => part.type === "output_text")
         .map(part => part.text).join("").trim();
     } else {
-      const response = await complete(provider, {
+      const response = await complete(provider, credential, {
         model, stream: false, messages, max_completion_tokens: limit,
         provider: {
           allow_fallbacks: false, data_collection: "deny",
@@ -96,7 +96,7 @@ export async function runAI(input: AIInput): Promise<string> {
       }, signal);
       answer = chatReply.parse(response).choices[0].message.content.trim();
     }
-    if (!answer || answer.length > 8_000) throw new AIUnavailableError();
+    if (!answer || answer.length > 8_000 || answer.includes(credential)) throw new AIUnavailableError();
     return answer;
   } catch (error) {
     if (error instanceof AIUnavailableError) throw error;

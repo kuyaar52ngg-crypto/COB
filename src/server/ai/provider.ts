@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { boundedText } from "@/server/assistant/body";
+import { getProviderCredential } from "./vault";
 
 export const providerSchema = z.enum(["openrouter", "openai"]);
 export type Provider = z.infer<typeof providerSchema>;
@@ -13,7 +14,7 @@ export class AIUnavailableError extends Error {
   }
 }
 
-// Endpoints and credentials never come from the database, browser or model.
+// Fixed destinations; credentials are decrypted only on the server.
 const endpoints = {
   openrouter: {
     models: "https://openrouter.ai/api/v1/models/user",
@@ -25,22 +26,16 @@ const endpoints = {
   },
 };
 
-function credential(provider: Provider) {
-  return (provider === "openrouter" ? process.env.OPENROUTER_API_KEY : process.env.OPENAI_API_KEY)?.trim();
-}
-
-export function hasKey(provider: Provider) {
-  return Boolean(credential(provider));
-}
-
 class MissingCatalog extends Error {}
 
-async function request(url: string, provider: Provider, signal: AbortSignal, maxBytes: number, body?: object) {
-  const token = credential(provider);
-  if (!token) throw new AIUnavailableError("UNCONFIGURED");
+async function request(url: string, token: string, signal: AbortSignal, maxBytes: number, body?: object) {
+  const payload = body ? JSON.stringify(body) : undefined;
+  // All characters permitted by credentialInput survive JSON serialization verbatim.
+  // Reject a pasted key in any request body before calling the provider.
+  if (payload?.includes(token)) throw new AIUnavailableError("INVALID_INPUT");
   const response = await fetch(url, {
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    method: body ? "POST" : "GET", body: body ? JSON.stringify(body) : undefined,
+    method: payload ? "POST" : "GET", body: payload,
     cache: "no-store", redirect: "error", signal,
   });
   if (!response.ok || Number(response.headers.get("content-length")) > maxBytes) {
@@ -50,11 +45,13 @@ async function request(url: string, provider: Provider, signal: AbortSignal, max
   }
   const raw = await boundedText(response.body, maxBytes);
   if (raw.includes(token)) throw new AIUnavailableError();
-  return JSON.parse(raw) as unknown;
+  const parsed = JSON.parse(raw) as unknown;
+  if (JSON.stringify(parsed).includes(token)) throw new AIUnavailableError();
+  return parsed;
 }
 
-export function complete(provider: Provider, body: object, signal: AbortSignal) {
-  return request(endpoints[provider].chat, provider, signal, 96 * 1024, body);
+export function complete(provider: Provider, token: string, body: object, signal: AbortSignal) {
+  return request(endpoints[provider].chat, token, signal, 96 * 1024, body);
 }
 
 const listing = z.object({ data: z.array(z.unknown()).max(5000) });
@@ -76,17 +73,19 @@ export async function listModels(provider: Provider): Promise<ModelCatalog> {
   const max = 6 * 1024 * 1024;
   let general = false;
   try {
+    const token = await getProviderCredential(provider);
+    if (!token) throw new AIUnavailableError("UNCONFIGURED");
     let payload: unknown;
     try {
-      payload = await request(endpoints[provider].models, provider, signal, max);
+      payload = await request(endpoints[provider].models, token, signal, max);
     } catch (error) {
       // Some OpenRouter installations only expose the general catalogue (public even
       // without a key). Authenticate the key separately; never downgrade on 401/403.
       if (!(error instanceof MissingCatalog) || provider !== "openrouter") throw error;
-      const key = await request("https://openrouter.ai/api/v1/key", provider, signal, 64 * 1024);
+      const key = await request("https://openrouter.ai/api/v1/key", token, signal, 64 * 1024);
       z.object({ data: z.object({}) }).parse(key);
       general = true;
-      payload = await request("https://openrouter.ai/api/v1/models", provider, signal, max);
+      payload = await request("https://openrouter.ai/api/v1/models", token, signal, max);
     }
     const models = new Map<string, ListedModel>();
     for (const result of listing.parse(payload).data) {

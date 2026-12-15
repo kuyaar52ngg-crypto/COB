@@ -20,9 +20,9 @@ function CreateDialog({ title, help, children }: {
 }) {
   const [open, setOpen] = useState(false);
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button size="sm" className="sm:px-5"><Plus size={18} />{title}</Button></DialogTrigger>
-    <DialogContent>
-      <DialogTitle className="pr-8 text-xl font-extrabold">{title}</DialogTitle>
+    <DialogTrigger asChild><Button size="sm" className="rounded-full sm:px-5"><Plus size={18} />{title}</Button></DialogTrigger>
+    <DialogContent className="p-4 sm:p-6 [&_input]:bg-white">
+      <DialogTitle className="pr-10 text-xl font-extrabold tracking-tight sm:text-2xl">{title}</DialogTitle>
       <DialogDescription className="text-sm text-muted-foreground">{help}</DialogDescription>
       {children(() => setOpen(false))}
     </DialogContent>
@@ -76,7 +76,7 @@ export function CreateFlight({ directions, directionId, saved }: {
       </Field>
       {!active.length && <p>Сначала включите хотя бы одно направление.</p>}
       <Alert message={errors.root?.message ?? (Object.keys(errors).length ? "Проверьте данные рейса." : "")} />
-      <Button type="submit" disabled={isSubmitting || !active.length}>Сохранить</Button>
+      <Button type="submit" className="rounded-full" disabled={isSubmitting || !active.length}>Сохранить</Button>
     </form>}
   </CreateDialog>;
 }
@@ -118,7 +118,7 @@ export function CreateDirection({ saved }: { saved: (name: string) => void }) {
         </Field>
       </div>
       <Alert message={errors.root?.message ?? (Object.keys(errors).length ? "Проверьте данные направления." : "")} />
-      <Button type="submit" disabled={isSubmitting}>Сохранить</Button>
+      <Button type="submit" className="rounded-full" disabled={isSubmitting}>Сохранить</Button>
     </form>}
   </CreateDialog>;
 }

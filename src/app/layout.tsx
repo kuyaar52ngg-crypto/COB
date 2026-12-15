@@ -5,8 +5,9 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Северный рейс",
-  description: "Учебный сервис доставки продуктов и грузов из Якутска в северные улусы.",
+  applicationName: "COB",
+  title: "COB · Доставка в северные улусы",
+  description: "Доставка продуктов и личных грузов из Якутска в северные улусы. Выберите направление и проверьте стоимость и дату отправления до оформления заявки.",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

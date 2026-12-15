@@ -40,6 +40,10 @@ export async function updateProfile({ name, email, password }: z.infer<typeof pr
   }
 }
 
+export function ownedOrders(ownerId: string) {
+  return eq(orders.ownerId, ownerId);
+}
+
 export async function myOrders(ownerId: string) {
   const rows = await getDb().select({
     id: orders.id, status: orders.status, number: orders.number, departureAt: flights.departureAt,
@@ -56,7 +60,7 @@ export async function myOrders(ownerId: string) {
     .innerJoin(directions, eq(directions.id, flights.directionId))
     .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
     .leftJoin(orderTariffs, eq(orderTariffs.orderId, orders.id))
-    .where(eq(orders.ownerId, ownerId)).orderBy(desc(orders.createdAt), orders.id, orderItems.name);
+    .where(ownedOrders(ownerId)).orderBy(desc(orders.createdAt), orders.id, orderItems.name);
   return Array.from(Map.groupBy(rows, row => row.id).values(), group => {
     const { item, ...order } = group[0];
     return { ...order, items: [item, ...group.slice(1).map(row => row.item)] };

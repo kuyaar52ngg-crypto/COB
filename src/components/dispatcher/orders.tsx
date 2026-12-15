@@ -24,8 +24,8 @@ export function Capacity({ flight, volume = false, labeled = false }: { flight: 
       <span className="text-muted-foreground">Занято</span>
       <span className="font-bold">{format(used)}</span>
     </div>
-    <div className="h-1.5 overflow-hidden rounded-full bg-[#dce7f3]" aria-hidden>
-      <div className={volume ? "h-full bg-[#087b83]" : "h-full bg-primary"} style={{ width: 100 * used / capacity + "%" }} />
+    <div className="h-2 overflow-hidden rounded-full bg-border" aria-hidden>
+      <div className={volume ? "h-full rounded-full bg-foreground" : "h-full rounded-full bg-primary"} style={{ width: 100 * used / capacity + "%" }} />
     </div>
     <div className="flex flex-wrap justify-between gap-x-1">
       <span className="text-muted-foreground">Свободно</span><span className="font-bold">{format(free)}</span>
@@ -74,13 +74,15 @@ export function Orders({ flight, changed }: { flight: FlightRow; changed: () => 
     setPage(1);
   }}>
     <DialogTrigger asChild>
-      <Button size="sm" variant="secondary" aria-label={`Заявки · ${flight.name} · ${formatDateTime(flight.departureAt)}`}>
-        <span className="lg:sr-only">Заявки</span>{flight.orderCount}<ChevronRight size={16} />
+      <Button size="sm" variant="secondary" className="rounded-full sm:col-span-2 lg:col-span-1">
+        <span className="lg:sr-only">Заявки </span>{flight.orderCount}
+        <span className="sr-only"> · {flight.name} · {formatDateTime(flight.departureAt)}</span>
+        <ChevronRight size={16} aria-hidden />
       </Button>
     </DialogTrigger>
     <DialogContent role={cancel ? "alertdialog" : "dialog"}
-      className={cancel ? "" : "max-w-3xl gap-3 overflow-x-hidden p-4 sm:p-6"}>
-      <DialogTitle ref={title} tabIndex={-1} className="pr-10 text-xl font-extrabold [overflow-wrap:anywhere]">
+      className={cancel ? "" : "max-w-3xl gap-4 overflow-x-hidden p-4 sm:p-6"}>
+      <DialogTitle ref={title} tabIndex={-1} className="pr-10 text-xl font-extrabold tracking-tight wrap-anywhere sm:text-2xl">
         {cancel ? `Отменить заявку № ${cancel.number}?` : `Заявки · ${current.name}`}
       </DialogTitle>
       <DialogDescription className="text-sm text-muted-foreground">
@@ -93,24 +95,24 @@ export function Orders({ flight, changed }: { flight: FlightRow; changed: () => 
       </div>}
       <div className={cancel ? "hidden" : "grid min-w-0 gap-3"}>
         <LoadingScene weightG={CAPACITY_G - current.remainingG} volumeCm3={CAPACITY_CM3 - current.remainingCm3}>
-          <div className="grid gap-4 rounded-xl bg-muted p-3 sm:grid-cols-2">
+          <div className="grid gap-4 rounded-2xl border border-border bg-white/60 p-4 sm:grid-cols-2 sm:gap-6">
             <Capacity flight={current} labeled /><Capacity flight={current} labeled volume />
           </div>
         </LoadingScene>
-        <div className="flex items-center justify-between gap-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <span role="status">{loading ? "Загрузка…" : `Всего заявок · ${current.orderCount}`}</span>
           <Button variant="ghost" size="sm" onClick={() => refresh()}><RefreshCw size={16} />Обновить</Button>
         </div>
         <Alert message={message || error} />
         {data && !data.orders.length && <p>На этот рейс заявок пока нет.</p>}
-        {data?.orders.map(order => <article key={order.id} className="grid gap-2 border-t border-border py-3 text-sm [overflow-wrap:anywhere]">
+        {data?.orders.map(order => <article key={order.id} className="grid min-w-0 gap-3 rounded-2xl border border-border bg-white/60 p-3 text-sm wrap-anywhere sm:p-5">
           <h3 className="flex flex-wrap items-center justify-between gap-2 text-base font-extrabold">
-            № {order.number}<span className="inline-flex items-center gap-1 text-sm text-secondary-foreground">
+            № {order.number}<span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-bold text-foreground">
               <ClipboardList size={16} />{states[order.status]}
             </span>
           </h3>
           <p>{order.name} · {contactType[order.contactKind]} · <strong>{order.contact}</strong></p>
-          <ul className="grid gap-1">
+          <ul className="grid gap-1 border-y border-border py-2">
             {order.items.map((item, i) => <li key={i}>
               {item.name} · {formatUnit(item.quantity, item.unit)}
               {item.kind === "custom" && <span className="block text-sm font-bold text-amber-800">
@@ -119,10 +121,10 @@ export function Orders({ flight, changed }: { flight: FlightRow; changed: () => 
               {item.kind === "product" && <> ({formatUnit(item.quantity * item.inside, item.insideUnit)})</>}
             </li>)}
           </ul>
-          <p className="font-bold">{formatWeight(order.weightG)} · {formatVolume(order.volumeCm3)} · {formatMoney(order.totalKop)}</p>
+          <p className="font-extrabold tabular-nums">{formatWeight(order.weightG)} · {formatVolume(order.volumeCm3)} · {formatMoney(order.totalKop)}</p>
           <div className="flex flex-wrap items-center justify-between gap-1">
             <details>
-              <summary className="cursor-pointer py-3 font-bold text-primary">История</summary>
+              <summary className="min-h-11 cursor-pointer py-3 font-bold text-primary hover:underline">История</summary>
               {order.events.map(event => <p key={event.status}>{formatDateTime(event.at)} · {states[event.status]}</p>)}
             </details>
             <OrderActions id={order.id} status={order.status} departed={current.departed}

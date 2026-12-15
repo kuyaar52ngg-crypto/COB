@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, ArrowRight, ArrowUp, CalendarDays, ChartPie, Copy, MessageCircle, Plus, Settings2, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, CalendarDays, ChartPie, Compass, Copy, MessageCircle, Plus, Settings2, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Result } from "@/lib/contracts";
 import { destinations, HISTORY_LIMIT, QUESTION_LIMIT, type StaffReply } from "@/lib/staff-assistant";
@@ -24,16 +24,16 @@ type Turn = { id: number; question: string; reply: StaffReply };
 function ResponseBubble({ reply }: { reply: StaffReply }) {
   const [copied, setCopied] = useState("");
   const [href, label] = destinations[reply.link];
-  return <div className="max-w-2xl text-[15px] leading-relaxed [overflow-wrap:anywhere]">
-    <p className="mb-2 text-xs font-bold text-muted-foreground">
+  return <div className="max-w-2xl rounded-2xl rounded-tl-sm border border-border bg-white/60 p-4 text-[15px] leading-relaxed wrap-anywhere sm:p-5">
+    <p className="mb-2 text-xs font-extrabold text-primary">
       {reply.draft ? "Черновик · не отправлен" : "Помощник смены"} · {reply.source === "ai" ? "с AI" : "без AI"}
     </p>
-    {!!reply.facts?.length && <ul aria-label="Данные сервиса" className="mb-3 divide-y divide-border rounded-xl bg-muted px-4 text-sm">
+    {!!reply.facts?.length && <ul aria-label="Данные сервиса" className="mb-3 divide-y divide-border rounded-xl bg-secondary/70 px-3 text-sm sm:px-4">
       {reply.facts.map((fact, i) => <li key={i} className="py-3 whitespace-pre-line first:font-extrabold">{fact}</li>)}
     </ul>}
     <p className="whitespace-pre-line">{reply.text}</p>
     <div className="flex flex-wrap items-center gap-x-4">
-      {reply.draft && <Button size="sm" variant="secondary" className="my-2" onClick={async () => {
+      {reply.draft && <Button size="sm" variant="secondary" className="my-2 max-w-full rounded-full" onClick={async () => {
         try {
           await navigator.clipboard.writeText(reply.text);
           setCopied("Скопировано");
@@ -115,30 +115,32 @@ export function StaffAssistant({ admin }: { admin: boolean }) {
     }
   }
 
-  const userStyle = "ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-sm bg-secondary px-4 py-3 text-[15px] whitespace-pre-line text-secondary-foreground [overflow-wrap:anywhere]";
-  return <main className="shop-width flex min-h-[calc(100dvh-5rem)] max-w-3xl flex-col">
-    <div className="flex flex-wrap items-center justify-between gap-1 py-3 sm:py-5">
+  const userStyle = "ml-auto w-fit max-w-[90%] rounded-2xl rounded-br-sm bg-primary px-4 py-3 text-[15px] whitespace-pre-line text-primary-foreground wrap-anywhere";
+  return <main className="shop-width flex min-h-[calc(100dvh-65px)] max-w-3xl flex-col lg:min-h-[calc(100dvh-81px)]">
+    <div className="flex flex-wrap items-center justify-between gap-1 border-b border-border py-3 sm:py-5">
       <Link href={admin ? "/admin" : "/dispatcher"} prefetch={false}
-        className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-muted-foreground hover:text-primary">
-        <ArrowLeft size={17} />{admin ? "Администрирование" : "Расписание"}
+        className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-primary hover:underline">
+        <ArrowLeft size={17} aria-hidden />{admin ? "Управление" : "Расписание"}
       </Link>
-      <Button variant="ghost" size="sm" disabled={!ready} onClick={reset}><Plus size={17} />Новый чат</Button>
+      <Button variant="outline" size="sm" className="rounded-full border-border bg-white/50" disabled={!ready} onClick={reset}><Plus size={17} />Новый чат</Button>
     </div>
-    <section className="my-auto py-5 sm:py-8">
-      <div className="mb-4 flex items-center gap-3">
-        <span aria-hidden className="size-10 shrink-0 rounded-full bg-[radial-gradient(circle_at_30%_22%,#d0fcf5,#1799aa_38%,#2c67d1_70%,#113f8b)]" />
-        <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Помощник смены</h1>
+    <section className="my-auto py-6 sm:py-10">
+      <div className="mb-4 flex items-center gap-2.5 sm:gap-4">
+        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-primary text-background sm:size-14">
+          <Compass className="size-6 sm:size-8" strokeWidth={1.5} />
+        </span>
+        <h1 className="text-[clamp(1.5rem,6vw,3rem)] leading-[1.1] font-extrabold tracking-[-.05em]">Помощник смены</h1>
       </div>
-      {!messages.length && !pending && <p className="max-w-xl text-muted-foreground">
+      {!messages.length && !pending && <p className="max-w-xl text-pretty leading-relaxed text-muted-foreground">
         Проверю рейсы и заявки, помогу составить ответ. Данные не меняю и сообщения не отправляю.
       </p>}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-5 flex flex-wrap gap-2 sm:mt-7">
         {actions.filter(item => admin || !item.admin).map(({ icon: Icon, text: title }) =>
-          <Button key={title} variant="outline" size="sm" className="min-w-0 shrink border-border" disabled={!ready || !!pending}
+          <Button key={title} variant="outline" size="sm" className="min-w-0 shrink rounded-full border-border bg-white/60 px-4 text-left hover:border-primary/50" disabled={!ready || !!pending}
             onClick={() => void ask(title)}><Icon size={16} className="text-primary" />{title}</Button>)}
       </div>
     </section>
-    <div role="log" aria-label="Диалог" aria-live="polite" className="space-y-6">
+    <div role="log" aria-label="Диалог" aria-live="polite" className="space-y-6 [&_a]:scroll-mb-52 [&_button]:scroll-mb-52">
       {messages.map(turn => <div key={turn.id} className="space-y-4">
         <p className={userStyle}>{turn.question}</p>
         <ResponseBubble reply={turn.reply} />
@@ -150,12 +152,12 @@ export function StaffAssistant({ admin }: { admin: boolean }) {
     </div>
     {error && <p role="alert" className="py-2 text-sm font-semibold text-destructive">{error}</p>}
     <div ref={end} className="h-2 scroll-mb-48" />
-    <form className="sticky bottom-0 mt-auto bg-white pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
+    <form className="sticky bottom-0 mt-auto bg-background pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] [@media(max-height:520px)]:static"
       onSubmit={event => { event.preventDefault(); void ask(text); }}>
-      <div className="flex items-end gap-2 rounded-2xl border border-input p-2 focus-within:border-ring">
+      <div className="flex items-end gap-2 rounded-[1.5rem] border border-input bg-white/75 p-2 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring">
         <textarea ref={input} aria-label="Вопрос помощнику" aria-describedby="chat-hint" rows={2} maxLength={QUESTION_LIMIT}
           value={text} onChange={event => setText(event.target.value)} readOnly={!ready || !!pending} autoComplete="off"
-          className="min-w-0 flex-1 resize-none rounded-lg p-2 text-base placeholder:text-muted-foreground"
+          className="min-w-0 flex-1 resize-none rounded-lg p-2 text-base placeholder:text-muted-foreground focus-visible:outline-offset-0"
           placeholder="Например, что с рейсами в Тикси?"
           onKeyDown={event => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
@@ -163,7 +165,7 @@ export function StaffAssistant({ admin }: { admin: boolean }) {
               void ask(text);
             }
           }} />
-        <Button type="submit" size="icon" aria-label="Отправить вопрос" disabled={!ready || !text.trim() || !!pending}>
+        <Button type="submit" size="icon" className="rounded-full" aria-label="Отправить вопрос" disabled={!ready || !text.trim() || !!pending}>
           <ArrowUp size={20} />
         </Button>
       </div>

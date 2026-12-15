@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { MAX_TRACKING_TOKEN_LENGTH } from "@/lib/tracking-link";
 import { formRequest } from "@/server/access";
 import { checkRateLimit } from "@/server/limits";
 import { track } from "@/server/tracking";
 
-const form = z.strictObject({ token: z.string().length(128) });
+const form = z.strictObject({ token: z.string().max(MAX_TRACKING_TOKEN_LENGTH) });
 
 export async function POST(request: Request) {
   return formRequest("public", request, z.unknown(), async body => {

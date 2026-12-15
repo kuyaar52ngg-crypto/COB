@@ -14,18 +14,18 @@ export function Field({ label, error, children }: { label: string; error?: strin
 }
 
 export function Alert({ message }: { message?: string }) {
-  return message && <p role="alert" className="flex gap-2 text-sm font-semibold text-destructive">
+  return message && <p role="alert" className="my-2 flex min-w-0 gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold wrap-anywhere text-destructive">
     <TriangleAlert className="shrink-0" size={18} />{message}
   </p>;
 }
 
 export function Pages({ page, pages, change }: { page: number; pages: number; change: (page: number) => void }) {
   if (pages <= 1) return null;
-  return <nav aria-label="Страницы" className="flex items-center justify-center gap-3 pt-4 text-sm font-bold">
-    <Button variant="outline" size="icon" aria-label="Предыдущая страница" disabled={page <= 1}
+  return <nav aria-label="Страницы" className="flex items-center justify-center gap-4 pt-6 text-sm font-bold">
+    <Button variant="outline" className="rounded-full" size="icon" aria-label="Предыдущая страница" disabled={page <= 1}
       onClick={() => change(page - 1)}><ChevronLeft size={19} /></Button>
     {page} из {pages}
-    <Button variant="outline" size="icon" aria-label="Следующая страница" disabled={page >= pages}
+    <Button variant="outline" className="rounded-full" size="icon" aria-label="Следующая страница" disabled={page >= pages}
       onClick={() => change(page + 1)}><ChevronRight size={19} /></Button>
   </nav>;
 }

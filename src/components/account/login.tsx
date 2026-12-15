@@ -48,12 +48,15 @@ export function Login({ target, configured, expired }: { target: string; configu
       setError("root", { message: created ? "Аккаунт создан. Войдите ещё раз." : retry });
     }
   });
-  return <main className="mx-auto w-full max-w-[440px] px-5 py-12 sm:py-24">
-    <h1 className="mb-8 text-3xl font-bold tracking-tight">{signup ? "Создать аккаунт" : "Вход в кабинет"}</h1>
+  return <main className="mx-auto w-full max-w-[470px] px-5 py-12 sm:py-[clamp(5rem,12vh,9rem)]">
+    <h1 className="mb-8 text-center text-[clamp(2.25rem,6vw,3.25rem)] leading-[1.06] font-bold tracking-[-.05em] text-balance">{signup ? "Создать аккаунт" : "Вход в кабинет"}</h1>
+    {target === "/" && <p className="mb-6 text-center text-sm text-muted-foreground">
+      После входа вы вернётесь к оформлению. Заявку нужно будет подтвердить.
+    </p>}
     <form method="post" noValidate onSubmit={submit}>
       <fieldset className="grid min-w-0 gap-5" disabled={!isReady}>
-        {expired && <p role="status">Сеанс завершён. Войдите заново.</p>}
-        {!configured && <p role="alert">Вход временно недоступен.</p>}
+        {expired && <p role="status" className="rounded-xl bg-secondary p-3 text-sm">Сеанс завершён. Войдите заново.</p>}
+        {!configured && <p role="alert" className="font-semibold text-destructive">Вход временно недоступен.</p>}
         {signup ? <>
           <Field label="Имя" autoComplete="name" {...register("name")} error={"name" in errors ? errors.name?.message : undefined} />
           <Field label="Электронная почта" type="email" autoComplete="email" {...register("email")}
@@ -63,12 +66,12 @@ export function Login({ target, configured, expired }: { target: string; configu
         <Field label="Пароль" type="password" autoComplete={signup ? "new-password" : "current-password"}
           placeholder={signup ? "Минимум 8 символов" : undefined} {...register("password")} error={errors.password?.message} />
         {errors.root && <p className="text-destructive" role="alert">{errors.root.message}</p>}
-        <Button type="submit" className="rounded-lg" disabled={!configured || isSubmitting}>
+        <Button type="submit" className="mt-1 min-h-13 rounded-full text-base" disabled={!configured || isSubmitting}>
           {isSubmitting ? "Подождите…" : signup ? "Зарегистрироваться" : "Войти"}
         </Button>
       </fieldset>
     </form>
-    <Button className="mt-3 w-full" variant="link" disabled={!isReady || isSubmitting}
+    <Button className="mt-3 w-full rounded-full" variant="link" disabled={!isReady || isSubmitting}
       onClick={() => { reset(); setSignup(!signup); }}>{signup ? "Войти" : "Регистрация"}</Button>
   </main>;
 }

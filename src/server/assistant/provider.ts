@@ -1,5 +1,6 @@
 import "server-only";
 import { getVercelOidcTokenSync } from "@vercel/oidc";
+import { readInferenceSettings } from "@/server/ai/settings";
 import { boundedText } from "./body";
 import type { ModelInput } from "./context";
 
@@ -14,13 +15,19 @@ const TIMEOUT_MS = 3500;
 type ConfiguredProvider = {
   endpoint: string;
   model: string;
-  token: () => string;
+  token: () => string | Promise<string | null>;
   options: Record<string, unknown>;
 };
+
+async function configuredRouterKey() {
+  const { settings, credential } = await readInferenceSettings();
+  return settings.provider === "openrouter" && settings.enabled ? credential : null;
+}
 
 export function providerConfig(
   env: Readonly<Record<string, string | undefined>> = process.env,
   oidc: () => string = getVercelOidcTokenSync,
+  routerKey = configuredRouterKey,
 ): ConfiguredProvider | undefined {
   if (env.ASSISTANT_PROVIDER === "vercel" && env.VERCEL === "1" && env.AI_GATEWAY_MODEL === FREE_GATEWAY_MODEL) {
     return {
@@ -34,13 +41,12 @@ export function providerConfig(
       },
     };
   }
-  const key = env.OPENROUTER_API_KEY?.trim();
   const model = env.OPENROUTER_MODEL?.trim();
-  if (env.ASSISTANT_PROVIDER === "openrouter" && key && model && FREE_OPENROUTER_MODEL.test(model)) {
+  if (env.ASSISTANT_PROVIDER === "openrouter" && model && FREE_OPENROUTER_MODEL.test(model)) {
     return {
       endpoint: OPENROUTER_ENDPOINT,
       model,
-      token: () => key,
+      token: routerKey,
       options: {
         max_completion_tokens: MAX_TOKENS,
         provider: { allow_fallbacks: false, data_collection: "deny", max_price: { prompt: 0, completion: 0, request: 0 } },
@@ -57,7 +63,7 @@ export async function askProvider(
   send: typeof fetch = fetch,
   timeoutMs = TIMEOUT_MS,
 ): Promise<unknown> {
-  const token = provider.token();
+  const token = await provider.token();
   if (!token) return;
   const response = await send(provider.endpoint, {
     method: "POST",
@@ -79,9 +85,12 @@ export async function askProvider(
     void response.body?.cancel().catch(() => {});
     return;
   }
-  const reply = JSON.parse(await boundedText(response.body, MAX_RESPONSE_BYTES)) as {
+  const raw = await boundedText(response.body, MAX_RESPONSE_BYTES);
+  if (raw.includes(token)) return;
+  const reply = JSON.parse(raw) as {
     choices?: Array<{ finish_reason?: string; message?: { content?: unknown } }>;
   } | null;
   const first = reply?.choices?.[0];
-  return first?.finish_reason === "stop" ? first.message?.content : undefined;
+  const content = first?.message?.content;
+  return first?.finish_reason === "stop" && typeof content === "string" && !content.includes(token) ? content : undefined;
 }

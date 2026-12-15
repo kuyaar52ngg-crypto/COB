@@ -6,7 +6,7 @@ export function Field({ label, error, ...props }: ComponentProps<"input"> & { la
   const id = "account-" + props.name;
   return <div className="grid gap-2 text-sm">
     <label className="font-semibold" htmlFor={id}>{label}</label>
-    <Input {...props} id={id} className="rounded-lg" aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined} />
+    <Input {...props} id={id} className="h-12 border-input bg-white/80 px-4" aria-invalid={!!error} aria-describedby={error ? id + "-error" : undefined} />
     {error && <p className="text-destructive" role="alert" id={id + "-error"}>{error}</p>}
   </div>;
 }

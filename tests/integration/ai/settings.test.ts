@@ -1,8 +1,10 @@
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { getDb } from "@/db";
+import { getDb, rateLimits } from "@/db";
 import { POST } from "@/app/api/admin/ai/route";
-import { getAISettings, runAI, type AIMessage } from "@/server/ai";
-import { aiSettings } from "@/server/ai/schema";
+import { getAISettings, runAI, type AIInput, type AIMessage } from "@/server/ai";
+import { eq } from "drizzle-orm";
+import { aiProviderCredentials, aiSettings } from "@/server/ai/schema";
+import { sealCredential } from "@/server/ai/vault";
 
 const viewer = vi.hoisted(() => ({ role: "admin" }));
 vi.mock("@/auth", () => ({ auth: async () => viewer.role ? { user: { id: "test", role: viewer.role } } : null }));
@@ -30,8 +32,10 @@ const post = (payload: object, source = origin) => POST(new Request(origin + "/a
 
 beforeEach(async () => {
   viewer.role = "admin";
-  vi.stubEnv("OPENROUTER_API_KEY", token);
-  vi.stubEnv("OPENAI_API_KEY", "");
+  await getDb().delete(rateLimits);
+  await getDb().update(aiProviderCredentials).set({ sealed: null });
+  await getDb().update(aiProviderCredentials).set({ sealed: sealCredential("openrouter", token) })
+    .where(eq(aiProviderCredentials.provider, "openrouter"));
   vi.spyOn(globalThis, "fetch").mockImplementation(async () => catalog());
   await getDb().update(aiSettings).set({
     provider: "openrouter", enabled: false, revision: 0, textModel: null, visionModel: null,
@@ -47,7 +51,9 @@ it("запрещает внешние запросы по умолчанию, з
   await expect(runAI({ purpose: "staff", messages: prompt })).rejects.toMatchObject({ code: "DISABLED" });
   for (const role of ["", "customer", "dispatcher"]) {
     viewer.role = role;
-    for (const payload of [list, save, enable, { action: "disable", revision: 0 }]) {
+    for (const payload of [list, save, enable, { action: "disable", revision: 0 },
+      { action: "setKey", provider, revision: 0, key: token },
+      { action: "deleteKey", provider, revision: 0, confirmDelete: true }]) {
       const response = await post(payload);
       expect(response.status).toBe(403);
       expect(response.headers.get("cache-control")).toContain("no-store");
@@ -115,7 +121,8 @@ it("отправляет только в выбранные модели и по
     provider: { allow_fallbacks: false, data_collection: "deny", max_price: { prompt: 0, completion: 0 } } });
   expect(bodies[1]).toMatchObject({ model: save.visionModel, messages: cargo(photo) });
   expect(JSON.stringify(bodies)).not.toContain(token);
-  vi.stubEnv("OPENROUTER_API_KEY", "");
+  await getDb().update(aiProviderCredentials).set({ sealed: null }).where(eq(aiProviderCredentials.provider, "openrouter"));
+  vi.stubEnv("OPENROUTER_API_KEY", "fixture-legacy-env-ignored");
   await expect(runAI({ purpose: "staff", messages: prompt })).rejects.toMatchObject({ code: "UNCONFIGURED" });
   expect((await post({ action: "disable", revision: 2 })).status).toBe(200);
   expect((await getAISettings()).enabled).toBe(false);
@@ -123,7 +130,8 @@ it("отправляет только в выбранные модели и по
 });
 
 it("OpenAI: фильтрует нетекстовые продукты, использует Responses без сохранения", async () => {
-  vi.stubEnv("OPENAI_API_KEY", token);
+  await getDb().update(aiProviderCredentials).set({ sealed: sealCredential("openai", token) })
+    .where(eq(aiProviderCredentials.provider, "openai"));
   const model = "gpt-4.1-mini";
   vi.mocked(fetch).mockImplementation(async () => Response.json({ data: [
     { id: model }, { id: "gpt-image-1" }, { id: "text-embedding-3-small" },
@@ -163,4 +171,86 @@ it("отклоняет ссылки, лишние данные, обрезанн
     await expect(runAI({ purpose: "staff", messages: prompt })).rejects.toMatchObject({ code: "UNAVAILABLE", message: "AI недоступен." });
   }
   expect(calls).toHaveBeenCalledTimes(3);
+});
+
+it("сохраняет, заменяет и удаляет только шифртекст, после смены ключа отключает запросы", async () => {
+  await post(save);
+  await post(enable);
+  const calls = vi.mocked(fetch).mockClear();
+  const newKey = "unit-only.new_provider~secret";
+  const keyChange = { action: "setKey", provider, revision: 2, key: newKey };
+
+  expect((await post({ ...keyChange, key: "broken\r\nheader-long-enough" })).status).toBe(422);
+  for (const invalidKey of ['test-only-quote"token', 'test-only-backslash\\token']) {
+    expect((await post({ ...keyChange, key: invalidKey })).status).toBe(422);
+  }
+  expect((await post({ ...keyChange, revision: 1 })).status).toBe(409);
+  const [response, other] = await Promise.all([post(keyChange), post(keyChange)]);
+  expect([response.status, other.status].sort()).toEqual([200, 409]);
+  const updated = response.ok ? response : other;
+  expect(updated.headers.get("cache-control")).toContain("no-store");
+  const body = await updated.text();
+  expect(body).not.toContain(newKey);
+  expect(JSON.parse(body)).toMatchObject({ settings: { enabled: false, revision: 3 }, configured: true });
+  const [slot] = await getDb().select().from(aiProviderCredentials).where(eq(aiProviderCredentials.provider, provider));
+  expect(slot.sealed).toMatch(/^v1\./);
+  expect(slot.sealed).not.toContain(newKey);
+  expect(calls).not.toHaveBeenCalled();
+  await expect(runAI({ purpose: "admin", messages: prompt })).rejects.toMatchObject({ code: "DISABLED" });
+
+  expect((await post({ ...enable, revision: 3 })).status).toBe(200);
+  calls.mockResolvedValueOnce(Response.json({ choices: [{ finish_reason: "stop", message: { content: "Готово" } }] }));
+  expect(await runAI({ purpose: "admin", messages: prompt })).toBe("Готово");
+  expect(calls.mock.lastCall?.[1]?.headers).toMatchObject({ Authorization: "Bearer " + newKey });
+  expect(JSON.stringify(calls.mock.lastCall?.[1]?.body)).not.toContain(newKey);
+  calls.mockClear();
+  const attempts: AIInput[] = [
+    { purpose: "admin", messages: [{ role: "user", content: newKey }] },
+    { purpose: "staff", messages: [{ role: "assistant", content: [{ type: "text", text: "Текст " + newKey }] }, ...prompt] },
+    { purpose: "cargo", messages: [{ role: "user", content: [
+      { type: "text", text: "13 кг, ключ " + newKey },
+      { type: "image_url", image_url: { url: photo } },
+    ] }] },
+  ];
+  for (const attempt of attempts) {
+    await expect(runAI(attempt)).rejects.toMatchObject({ code: "INVALID_INPUT", message: "AI недоступен." });
+  }
+  expect(calls).not.toHaveBeenCalled();
+  const safePrompt = [{ role: "user" as const, content: 'Создай "Рейс № 3".\nПометка: 13 кг.' }];
+  calls.mockResolvedValueOnce(Response.json({ choices: [{ finish_reason: "stop", message: { content: "Готово" } }] }));
+  expect(await runAI({ purpose: "admin", messages: safePrompt })).toBe("Готово");
+  expect(JSON.parse(String(calls.mock.lastCall?.[1]?.body))).toMatchObject({ messages: safePrompt });
+  calls.mockClear();
+
+  const remove = { action: "deleteKey", provider, revision: 4 };
+  expect((await post(remove)).status).toBe(422);
+  expect((await post({ ...remove, confirmDelete: true })).status).toBe(200);
+  expect(await getAISettings()).toMatchObject({ enabled: false, configured: false });
+  expect((await post(list)).status).toBe(503);
+  expect(calls).not.toHaveBeenCalled();
+  expect((await getDb().select().from(aiProviderCredentials).where(eq(aiProviderCredentials.provider, provider)))[0].sealed)
+    .toBeNull();
+});
+
+it("повреждение или смена секрета блокирует запросы, откат записи не меняет настройки", async () => {
+  await post(save);
+  await post(enable);
+  const calls = vi.mocked(fetch).mockClear();
+  const seedKey = process.env.AUTH_SECRET;
+  vi.stubEnv("AUTH_SECRET", "new-test-encryption-secret-for-key-rotation");
+  expect(await getAISettings()).toMatchObject({ configured: false, enabled: true });
+  await expect(runAI({ purpose: "staff", messages: prompt })).rejects.toMatchObject({ code: "UNCONFIGURED" });
+  expect(calls).not.toHaveBeenCalled();
+  vi.stubEnv("AUTH_SECRET", "");
+  expect((await post({ action: "setKey", provider, revision: 2, key: token })).status).toBe(503);
+  vi.stubEnv("AUTH_SECRET", seedKey);
+  // Simulate an incompletely provisioned vault in this isolated owner connection only.
+  await getDb().delete(aiProviderCredentials).where(eq(aiProviderCredentials.provider, provider));
+  try {
+    expect((await post({ action: "setKey", provider, revision: 2, key: token })).status).toBe(503);
+    expect(await getAISettings()).toMatchObject({ enabled: true, configured: false });
+    expect(calls).not.toHaveBeenCalled();
+  } finally {
+    await getDb().insert(aiProviderCredentials).values({ provider });
+  }
 });

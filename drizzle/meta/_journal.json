@@ -22,6 +22,13 @@
       "when": 1797260557229,
       "tag": "0002_operations_ai",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797356469010,
+      "tag": "0003_ai_provider_credentials",
+      "breakpoints": true
     }
   ]
 }
