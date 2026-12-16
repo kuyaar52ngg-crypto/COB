@@ -2,7 +2,7 @@
   <img src="src/app/icon.svg" width="56" height="56" alt="">
   <h1>COB</h1>
   <p><strong>Доставка продуктов и грузов из Якутска в северные улусы</strong></p>
-  <p><a href="https://severny-reys-alpha.vercel.app/">Открыть демо</a> · <a href="docs/TZ-severny-reys.md">Техническое задание</a></p>
+  <p><a href="https://severny-reys-alpha.vercel.app/">Открыть демо</a> · <a href="docs/TZ-severny-reys.docx">ТЗ в Word</a> · <a href="docs/TZ-severny-reys.md">ТЗ на GitHub</a></p>
 </div>
 
 ![Главная COB: выбор направления, ближайший рейс и карта Якутии](.github/cob.webp)
